@@ -3,7 +3,7 @@
 ## Data Invariants
 1. Public catalog documents (`/plants`, `/events`) are readable by all visitors and writable only by verified administrators.
 2. `/plantJourneys/{recordCode}` single-document `get` is publicly readable only when `status == 'Published'` (requiring exact `recordCode`), while collection `list`, creation, and deletion are restricted strictly to verified administrators.
-3. Verified signed-in users (`email_verified == true`) updating a published `/plantJourneys/{recordCode}` may only update `participantPlantPhoto`, `plantPhoto`, `personalMessage`, and `updatedAt`, preserving `plantIdCode`, `fullName`, `plantId`, `eventId`, `cardFrontPhoto`, `status`, and `createdAt`.
+3. Verified signed-in users (`email_verified == true`) updating a published `/plantJourneys/{recordCode}` may only update `participantPlantPhoto`, `plantPhoto`, `personalMessage`, `plantId` (must reference an existing `/plants/{plantId}` document), and `updatedAt`, preserving `plantIdCode`, `fullName`, `eventId`, `cardFrontPhoto`, `status`, and `createdAt`.
 4. Growth updates live in `/plantJourneys/{recordCode}/growthUpdates/{updateId}` (subcollection, never unbounded arrays), require an existing published parent `/plantJourneys/{recordCode}`, enforce `authorUid == request.auth.uid`, and validate strict string sizes and server timestamps.
 5. Admin integration settings (`/settings/{settingId}`) and admin role records (`/admins/{uid}`) are restricted strictly to verified admins.
 

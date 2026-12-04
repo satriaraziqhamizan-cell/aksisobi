@@ -1,4 +1,48 @@
+const CUSTOM_QR_ORIGIN_KEY = 'asb_custom_qr_origin_v1';
+
+export function getCustomQrOrigin(): string {
+  if (typeof window === 'undefined') return '';
+  try {
+    const raw = window.localStorage.getItem(CUSTOM_QR_ORIGIN_KEY) || '';
+    if (!raw.trim()) return '';
+    const parsed = new URL(raw.trim());
+    return parsed.origin;
+  } catch {
+    return '';
+  }
+}
+
+export function setCustomQrOrigin(rawUrl: string): string {
+  if (typeof window === 'undefined') return '';
+  const trimmed = rawUrl.trim();
+  if (!trimmed) {
+    window.localStorage.removeItem(CUSTOM_QR_ORIGIN_KEY);
+    return '';
+  }
+  const normalized = /^https?:\/\//i.test(trimmed)
+    ? trimmed
+    : `https://${trimmed}`;
+  const parsed = new URL(normalized);
+  if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+    throw new Error('Gunakan tautan https:// yang valid.');
+  }
+  window.localStorage.setItem(CUSTOM_QR_ORIGIN_KEY, parsed.origin);
+  return parsed.origin;
+}
+
+export function isTemporaryPreviewOrigin(originUrl = getPublicAppOrigin()): boolean {
+  try {
+    const host = new URL(originUrl).hostname.toLowerCase();
+    return host.startsWith('ais-pre-') || host.startsWith('ais-dev-');
+  } catch {
+    return false;
+  }
+}
+
 export function getPublicAppOrigin(): string {
+  const custom = getCustomQrOrigin();
+  if (custom) return custom;
+
   if (typeof window === 'undefined') {
     return 'https://aksisobatbumi.id';
   }

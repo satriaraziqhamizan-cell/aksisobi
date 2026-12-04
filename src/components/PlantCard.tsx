@@ -67,7 +67,7 @@ export function PlantCard({
   const standalonePhoto = journey.record.cardFrontPhoto?.trim() || '';
   const displayName = journey.participant.fullName.trim().toUpperCase();
   const displayProdi = (
-    journey.participant.studyProgram?.trim() || 'RELAWAN SOBAT BUMI'
+    journey.participant.studyProgram?.trim() || 'VOLUNTEER SOBAT BUMI'
   ).toUpperCase();
 
   const handleDownload = async (action: 'front' | 'back' | 'zip') => {
@@ -89,22 +89,22 @@ export function PlantCard({
   };
 
   const FrontCardFace = (
-    <div className="@container relative w-full aspect-[1122/1594] rounded-xl overflow-hidden shadow-md border border-zinc-200 bg-[#14532D] select-none">
-      {/* Desain asli template depan (tanpa diubah) */}
+    <div className="@container relative w-full aspect-[1011/506] rounded-xl overflow-hidden shadow-md border border-zinc-200 bg-[#14532D] select-none">
+      {/* Desain asli template ID card landscape depan */}
       <img
         src={MEDIA_ASSETS.cardFrontTemplate}
         alt="Desain Cocard Depan Aksi Sobat Bumi 2026"
-        className="w-full h-full object-cover block"
+        className="w-full h-full object-contain block"
       />
 
-      {/* Tempel HANYA foto mandiri JPG/PNG ke dalam bingkai putih yang kosong */}
+      {/* Foto mandiri volunteer di dalam bingkai putih kiri */}
       <div
         style={{
-          left: '23.173%',
-          top: '35.571%',
-          width: '53.565%',
-          height: '44.479%',
-          borderRadius: '10% / 8.5%',
+          left: '12.66%',
+          top: '11.07%',
+          width: '29.77%',
+          height: '71.54%',
+          borderRadius: '12% / 10%',
         }}
         className="absolute overflow-hidden bg-[#F6F8F6] flex items-center justify-center"
       >
@@ -113,35 +113,35 @@ export function PlantCard({
             src={standalonePhoto}
             alt={`${journey.participant.fullName} — Foto Mandiri`}
             fallbackTitle={journey.participant.fullName}
-            className="w-full h-full object-cover object-[center_25%] bg-white"
+            className="w-full h-full object-cover object-[center_20%] bg-white"
           />
         ) : (
           <div className="flex flex-col items-center justify-center text-center px-3 text-[#4E6156] gap-1.5">
             <Camera className="w-6 h-6 opacity-50" />
-            <span className="text-[2.8cqw] font-medium leading-tight">
+            <span className="text-[1.7cqw] font-medium leading-tight">
               Foto Mandiri (JPG / PNG)
             </span>
           </div>
         )}
       </div>
 
-      {/* Tempel Nama & Program Studi menutupi kotak placeholder pada desain asli */}
+      {/* Nama & Program Studi menutupi kotak placeholder pada desain baru */}
       <div
         style={{
-          left: '16.488%',
-          top: '70.514%',
-          width: '44.742%',
-          height: '6.524%',
+          left: '22.75%',
+          top: '66.01%',
+          width: '24.23%',
+          height: '12.25%',
         }}
         className="absolute flex flex-col border-[1.5px] sm:border-[2px] border-white shadow-sm overflow-hidden"
       >
-        <div className="h-[57.7%] w-full bg-gradient-to-b from-[#447E46] to-[#3A7435] border-b-[1.5px] border-white flex items-center justify-center px-1.5">
-          <span className="text-white font-bold uppercase tracking-wide truncate text-center leading-none text-[3.8cqw]">
+        <div className="h-[58%] w-full bg-gradient-to-b from-[#3F7745] to-[#34693B] border-b-[1.5px] border-white flex items-center justify-center px-1.5">
+          <span className="text-white font-bold uppercase tracking-wide truncate text-center leading-none text-[1.9cqw]">
             {displayName}
           </span>
         </div>
-        <div className="h-[42.3%] w-full bg-[#CDDAA7] flex items-center justify-center px-1.5">
-          <span className="text-[#1F3A1E] font-semibold uppercase tracking-wider truncate text-center leading-none text-[2.55cqw]">
+        <div className="h-[42%] w-full bg-[#D5DEC2] flex items-center justify-center px-1.5">
+          <span className="text-[#1F3A1E] font-semibold uppercase tracking-wider truncate text-center leading-none text-[1.25cqw]">
             {displayProdi}
           </span>
         </div>
@@ -150,21 +150,21 @@ export function PlantCard({
   );
 
   const BackCardFace = (
-    <div className="@container relative w-full aspect-[1122/1594] rounded-xl overflow-hidden shadow-md border border-zinc-200 bg-[#14532D] select-none">
-      {/* Desain asli template belakang (tanpa diubah) */}
+    <div className="@container relative w-full aspect-[1011/506] rounded-xl overflow-hidden shadow-md border border-zinc-200 bg-[#14532D] select-none">
+      {/* Desain asli template ID card landscape belakang */}
       <img
         src={MEDIA_ASSETS.cardBackTemplate}
         alt="Desain Cocard Belakang Aksi Sobat Bumi 2026"
-        className="w-full h-full object-cover block"
+        className="w-full h-full object-contain block"
       />
 
-      {/* QR Code + ID Pohon diperbesar memenuhi kotak putih tengah */}
+      {/* QR Code + ID Pohon di dalam kotak putih kanan */}
       <div
         style={{
-          left: '12.923%',
-          top: '32.12%',
-          width: '74.153%',
-          height: '39.209%',
+          left: '52.42%',
+          top: '19.76%',
+          width: '38.38%',
+          height: '57.71%',
         }}
         className="absolute flex flex-col items-center justify-center px-2 py-[1.6%] text-center"
       >
@@ -172,12 +172,12 @@ export function PlantCard({
           <img
             src={qrDataUrl}
             alt={`QR Code ${journey.record.plantIdCode}`}
-            className="h-[86%] aspect-square object-contain"
+            className="h-[74%] aspect-square object-contain"
           />
         ) : (
-          <div className="h-[86%] aspect-square bg-zinc-100 animate-pulse rounded" />
+          <div className="h-[74%] aspect-square bg-zinc-100 animate-pulse rounded" />
         )}
-        <p className="font-mono font-extrabold text-[#14532D] leading-none mt-[1.8%] text-[5.2cqw] tracking-wide tabular-nums">
+        <p className="font-mono font-extrabold text-[#14532D] leading-none mt-[2.5%] text-[2.25cqw] tracking-wide tabular-nums">
           {journey.record.plantIdCode}
         </p>
       </div>
@@ -259,7 +259,7 @@ export function PlantCard({
               className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border border-zinc-200 bg-white text-[#0F1F17] hover:bg-zinc-50 transition-colors whitespace-nowrap shrink-0"
             >
               <Printer className="w-3.5 h-3.5" />
-              Cetak (9.5 × 13.5 cm)
+              Cetak ID Card
             </button>
           )}
         </div>
@@ -271,16 +271,16 @@ export function PlantCard({
         </p>
       )}
 
-      {/* Tampilan Kartu Cocard */}
+      {/* Tampilan Kartu Cocard Landscape */}
       {viewMode === 'both' ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-8 max-w-[700px] mx-auto print-only-card">
-          <div className="space-y-2 max-w-[320px] w-full mx-auto">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 max-w-[1040px] mx-auto print-only-card">
+          <div className="space-y-2 max-w-[500px] w-full mx-auto">
             <p className="text-xs font-medium text-[#4E6156] text-center">
-              Sisi Depan · 9.5 × 13.5 cm
+              Sisi Depan · ID Card Landscape
             </p>
             {FrontCardFace}
           </div>
-          <div className="space-y-2 max-w-[320px] w-full mx-auto">
+          <div className="space-y-2 max-w-[500px] w-full mx-auto">
             <p className="text-xs font-medium text-[#4E6156] text-center">
               Sisi Belakang · QR Code
             </p>
@@ -288,7 +288,7 @@ export function PlantCard({
           </div>
         </div>
       ) : (
-        <div className="max-w-[320px] mx-auto perspective-1000">
+        <div className="max-w-[540px] mx-auto perspective-1000">
           <div
             role="button"
             tabIndex={0}
@@ -300,7 +300,7 @@ export function PlantCard({
                 setIsFlipped((f) => !f);
               }
             }}
-            className={`relative w-full aspect-[1122/1594] transition-transform duration-500 transform-style-3d cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#166534] rounded-xl ${
+            className={`relative w-full aspect-[1011/506] transition-transform duration-500 transform-style-3d cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#166534] rounded-xl ${
               isFlipped ? 'rotate-y-180' : ''
             }`}
           >
@@ -310,7 +310,7 @@ export function PlantCard({
             </div>
           </div>
           <p className="text-center text-xs text-[#4E6156] mt-3 no-print">
-            Klik kartu Cocard untuk membalik antara sisi depan dan QR Code belakang.
+            Klik ID Card untuk membalik antara sisi depan dan QR Code belakang.
           </p>
         </div>
       )}

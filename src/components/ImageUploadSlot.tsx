@@ -88,13 +88,13 @@ export function ImageUploadSlot({
 
       {src ? (
         <div
-          className={`relative rounded-2xl overflow-hidden border border-zinc-200 bg-zinc-100 group ${aspectClass}`}
+          className={`relative rounded-2xl overflow-hidden border border-zinc-200 bg-[#F6F8F6] flex items-center justify-center group ${aspectClass}`}
         >
           <ResilientImage
             src={src}
             alt={alt}
             fallbackTitle={alt}
-            className="w-full h-full object-cover"
+            className="w-full h-full object-contain"
           />
           <div className="absolute bottom-3 right-3 no-print">
             <button

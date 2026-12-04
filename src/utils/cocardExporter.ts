@@ -5,33 +5,33 @@ import type { EnrichedPlantJourney } from '../types/plantJourney';
 import { getPlantDirectUrl } from './qrLinks';
 import { getPhotoFallbackCandidates } from './drivePhoto';
 
-export const COCARD_WIDTH = 1122;
-export const COCARD_HEIGHT = 1594;
+export const COCARD_WIDTH = 1011;
+export const COCARD_HEIGHT = 506;
 
-// Koordinat tepat pada gambar Cocard_Aksi_Sobi_9.5x13.5cm_full_bleed (1122 x 1594 px)
+// Koordinat tepat pada gambar ID_Card_Landscape_Aksi_4x_Sobi & ID_Card_landscape_8_4 (1011 x 506 px)
 export const COCARD_LAYOUT = {
   front: {
-    photoX: 260,
-    photoY: 567,
-    photoW: 601,
-    photoH: 709,
-    photoRadius: 60,
-    labelX: 185,
-    labelW: 502,
-    nameY: 1124,
-    nameH: 60,
-    prodiY: 1184,
-    prodiH: 44,
-    borderW: 3.5,
+    photoX: 128,
+    photoY: 56,
+    photoW: 301,
+    photoH: 362,
+    photoRadius: 36,
+    labelX: 230,
+    labelW: 245,
+    nameY: 334,
+    nameH: 36,
+    prodiY: 370,
+    prodiH: 26,
+    borderW: 2,
   },
   back: {
-    boxX: 145,
-    boxY: 512,
-    boxW: 832,
-    boxH: 625,
-    qrSize: 548,
-    qrY: 522,
-    codeY: 1104,
+    boxX: 530,
+    boxY: 100,
+    boxW: 388,
+    boxH: 292,
+    qrSize: 212,
+    qrY: 118,
+    codeY: 360,
   },
 } as const;
 
@@ -252,8 +252,8 @@ export async function renderCocardFrontBlob(
   ctx.fillRect(labelX, nameY, labelW, nameH + prodiH);
 
   const nameGrad = ctx.createLinearGradient(labelX, nameY, labelX, nameY + nameH);
-  nameGrad.addColorStop(0, '#447E46');
-  nameGrad.addColorStop(1, '#3A7435');
+  nameGrad.addColorStop(0, '#3F7745');
+  nameGrad.addColorStop(1, '#34693B');
   ctx.fillStyle = nameGrad;
   ctx.fillRect(
     labelX + borderW,
@@ -262,7 +262,7 @@ export async function renderCocardFrontBlob(
     nameH - borderW * 1.5
   );
 
-  ctx.fillStyle = '#CDDAA7';
+  ctx.fillStyle = '#D5DEC2';
   ctx.fillRect(
     labelX + borderW,
     prodiY + borderW * 0.5,
@@ -273,7 +273,7 @@ export async function renderCocardFrontBlob(
 
   const displayName = journey.participant.fullName.trim().toUpperCase();
   const displayProdi = (
-    journey.participant.studyProgram?.trim() || 'RELAWAN SOBAT BUMI'
+    journey.participant.studyProgram?.trim() || 'VOLUNTEER SOBAT BUMI'
   ).toUpperCase();
 
   drawFittedText(
@@ -281,9 +281,9 @@ export async function renderCocardFrontBlob(
     displayName,
     labelX + labelW / 2,
     nameY + nameH / 2 + 1,
-    labelW - 36,
-    27,
-    15,
+    labelW - 20,
+    19,
+    10,
     '700',
     '"Plus Jakarta Sans", "Outfit", Arial, sans-serif',
     '#FFFFFF'
@@ -294,9 +294,9 @@ export async function renderCocardFrontBlob(
     displayProdi,
     labelX + labelW / 2,
     prodiY + prodiH / 2 + 1,
-    labelW - 32,
-    18,
-    11,
+    labelW - 18,
+    12,
+    8,
     '600',
     '"Plus Jakarta Sans", Arial, sans-serif',
     '#1F3A1E'
@@ -352,9 +352,9 @@ export async function renderCocardBackBlob(
     journey.record.plantIdCode,
     centerX,
     codeY,
-    boxW - 60,
-    38,
+    boxW - 40,
     24,
+    15,
     '800',
     '"JetBrains Mono", monospace',
     '#14532D'

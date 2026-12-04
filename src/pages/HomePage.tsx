@@ -53,7 +53,7 @@ export function HomePage() {
                       rel="noopener noreferrer"
                       className="inline-flex items-center gap-2 px-5 py-3.5 text-sm font-medium rounded-lg border border-zinc-200 text-[#0F1F17] bg-white hover:bg-zinc-50 transition-colors whitespace-nowrap shrink-0"
                     >
-                      Daftar Relawan
+                      Daftar Volunteer
                       <ArrowUpRight className="w-4 h-4 text-[#4E6156]" />
                     </a>
                   </div>
@@ -64,7 +64,7 @@ export function HomePage() {
                   <div>
                     <dt className="text-xs text-[#4E6156] mb-1">Pohon Ditanam</dt>
                     <dd className="text-2xl sm:text-3xl font-semibold text-[#0F1F17] tabular-nums">
-                      {stats.totalTreesPlanted}+
+                      {stats.totalTreesPlanted}
                     </dd>
                   </div>
                   <div>
@@ -74,27 +74,32 @@ export function HomePage() {
                     </dd>
                   </div>
                   <div>
-                    <dt className="text-xs text-[#4E6156] mb-1">Relawan</dt>
+                    <dt className="text-xs text-[#4E6156] mb-1">Volunteer</dt>
                     <dd className="text-2xl sm:text-3xl font-semibold text-[#0F1F17] tabular-nums">
-                      {stats.totalVolunteers}+
+                      {stats.totalVolunteers}{' '}
+                      <span className="text-base font-medium text-[#4E6156]">
+                        orang
+                      </span>
                     </dd>
                   </div>
                 </dl>
               </div>
 
-              <div className="lg:col-span-5 flex flex-col">
-                <div className="relative flex-1 min-h-[360px] lg:min-h-[480px] rounded-2xl overflow-hidden border border-zinc-200 bg-zinc-100">
-                  <ResilientImage
-                    src={MEDIA_ASSETS.heroForest}
-                    alt="Relawan Aksi Sobat Bumi menanam bibit pohon di kawasan hijau"
-                    fallbackTitle="Aksi Sobat Bumi"
-                    className="w-full h-full object-cover"
-                  />
-                  <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 via-black/30 to-transparent p-6 text-white">
-                    <p className="text-xs font-medium text-white/80">
+              <div className="lg:col-span-5 flex flex-col justify-center">
+                <div className="rounded-2xl overflow-hidden border border-zinc-200 bg-[#F6F8F6] flex flex-col">
+                  <div className="aspect-[3/2] w-full flex items-center justify-center bg-[#F6F8F6]">
+                    <ResilientImage
+                      src={MEDIA_ASSETS.heroForest}
+                      alt="Volunteer Aksi Sobat Bumi menanam bibit pohon di kawasan hijau"
+                      fallbackTitle="Aksi Sobat Bumi"
+                      className="w-full h-full object-contain"
+                    />
+                  </div>
+                  <div className="p-5 bg-white border-t border-zinc-200">
+                    <p className="text-xs font-medium text-[#166534]">
                       Dokumentasi Lapangan
                     </p>
-                    <p className="text-sm font-medium mt-0.5">
+                    <p className="text-sm font-medium text-[#0F1F17] mt-0.5">
                       Penanaman &amp; pelacakan pertumbuhan berbasis QR Code
                     </p>
                   </div>
@@ -107,18 +112,18 @@ export function HomePage() {
         {/* ABOUT MOVEMENT & SDG / TPB ALIGNMENT */}
         <section id="movement" className="bg-[#F6F8F6] py-20 sm:py-28">
           <div className="max-w-[1200px] mx-auto px-6 space-y-20">
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-stretch">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-center">
               <div className="lg:col-span-6 flex flex-col order-2 lg:order-1">
-                <div className="flex-1 min-h-[340px] rounded-2xl overflow-hidden border border-zinc-200 bg-white">
+                <div className="rounded-2xl overflow-hidden border border-zinc-200 bg-white flex items-center justify-center">
                   <ResilientImage
                     src={MEDIA_ASSETS.aboutCommunity}
-                    alt="Para relawan Aksi Sobat Bumi merawat bibit pohon muda bersama"
-                    fallbackTitle="Kegiatan Relawan Aksi Sobat Bumi"
-                    className="w-full h-full object-cover"
+                    alt="Para volunteer Aksi Sobat Bumi merawat bibit pohon muda bersama"
+                    fallbackTitle="Kegiatan Volunteer Aksi Sobat Bumi"
+                    className="w-full h-auto object-contain block"
                   />
                 </div>
                 <p className="text-xs text-[#4E6156] mt-3">
-                  Kolaborasi relawan dalam penanaman dan pemantauan bibit pohon
+                  Kolaborasi volunteer dalam penanaman dan pemantauan bibit pohon
                   berkelanjutan.
                 </p>
               </div>
@@ -129,7 +134,7 @@ export function HomePage() {
                     Setiap Aksi Nyata Membawa Perubahan Berkelanjutan.
                   </h2>
                   <p className="text-base text-[#4E6156] leading-relaxed max-w-xl">
-                    Aksi Sobat Bumi mengajak mahasiswa, relawan, dan masyarakat
+                    Aksi Sobat Bumi mengajak mahasiswa, volunteer, dan masyarakat
                     untuk menjaga kelestarian lingkungan melalui penanaman pohon
                     yang terukur. Setiap pohon terhubung ke halaman digital unik
                     sehingga riwayat pertumbuhannya tetap terjaga.
@@ -142,7 +147,7 @@ export function HomePage() {
                       Identitas Digital Unik
                     </span>
                     <span className="text-[#4E6156] text-right">
-                      1 kartu portrait · 1 halaman perjalanan pohon
+                      1 ID card landscape · 1 halaman perjalanan pohon
                     </span>
                   </div>
                   <div className="py-4 flex items-baseline justify-between gap-4">
@@ -239,12 +244,12 @@ export function HomePage() {
 
                 {sdgView === 'focus' ? (
                   <div className="space-y-6">
-                    <div className="aspect-[1980/254] rounded-xl overflow-hidden border border-zinc-200 bg-white">
+                    <div className="rounded-xl overflow-hidden border border-zinc-200 bg-white">
                       <ResilientImage
                         src={MEDIA_ASSETS.sdgFocusBanner}
                         alt="Tiga pilar SDG utama: 4 Pendidikan Berkualitas, 7 Energi Bersih dan Terjangkau, 13 Penanganan Perubahan Iklim"
                         fallbackTitle="SDG 4, SDG 7, dan SDG 13"
-                        className="w-full h-full object-cover object-top"
+                        className="w-full h-auto object-contain block"
                       />
                     </div>
 
@@ -320,12 +325,12 @@ export function HomePage() {
                   className="border border-zinc-200 bg-white rounded-2xl overflow-hidden flex flex-col justify-between hover:border-zinc-300 transition-colors"
                 >
                   <div>
-                    <div className="aspect-[16/9] w-full overflow-hidden bg-zinc-100">
+                    <div className="aspect-[16/9] w-full overflow-hidden bg-[#F6F8F6] flex items-center justify-center">
                       <ResilientImage
                         src={evt.coverImage}
                         alt={evt.eventName}
                         fallbackTitle={evt.eventName}
-                        className="w-full h-full object-cover"
+                        className="w-full h-full object-contain"
                       />
                     </div>
                     <div className="p-6 sm:p-8 space-y-3">
@@ -350,7 +355,7 @@ export function HomePage() {
                   <div className="px-6 sm:px-8 pb-6 sm:pb-7 pt-4 flex items-center justify-between border-t border-zinc-100">
                     <span className="text-xs font-mono text-[#4E6156] tabular-nums">
                       Target {evt.treesPlantedTarget} pohon · {evt.volunteerCount}{' '}
-                      relawan
+                      volunteer
                     </span>
                     <Link
                       to={`/events/${evt.slug}`}
@@ -372,14 +377,14 @@ export function HomePage() {
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
               <div className="lg:col-span-8 space-y-4">
                 <p className="text-sm font-medium text-[#A3E635]">
-                  Pendaftaran Relawan Terbuka
+                  Pendaftaran Volunteer Terbuka
                 </p>
                 <h2 className="text-3xl sm:text-4xl font-semibold leading-tight">
                   Jadilah Bagian dari Perubahan Hijau.
                 </h2>
                 <p className="text-base text-white/80 leading-relaxed max-w-2xl">
                   Aksi kecil menjadi bermakna ketika dilakukan bersama. Isi
-                  formulir pendaftaran resmi untuk bergabung sebagai relawan
+                  formulir pendaftaran resmi untuk bergabung sebagai volunteer
                   Aksi Sobat Bumi dan dapatkan kartu pohon pribadi Anda.
                 </p>
               </div>
@@ -390,7 +395,7 @@ export function HomePage() {
                   rel="noopener noreferrer"
                   className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-4 text-sm font-semibold rounded-lg bg-[#A3E635] text-[#0F1F17] hover:bg-[#bef264] transition-colors whitespace-nowrap shrink-0"
                 >
-                  Daftar Sebagai Relawan
+                  Daftar Sebagai Volunteer
                   <ArrowUpRight className="w-4 h-4" />
                 </a>
               </div>
@@ -433,38 +438,51 @@ export function HomePage() {
                 </div>
               </div>
 
-              <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-6">
-                {plants.slice(0, 2).map((plant) => (
-                  <Link
-                    key={plant.id}
-                    to="/plants"
-                    className="group rounded-2xl overflow-hidden border border-zinc-200 bg-white hover:border-[#166534] transition-colors flex flex-col"
-                  >
-                    <div className="aspect-[4/3] w-full overflow-hidden bg-zinc-100">
-                      <ResilientImage
-                        src={plant.mainImage}
-                        alt={plant.plantName}
-                        fallbackTitle={plant.plantName}
-                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                      />
-                    </div>
-                    <div className="p-5 sm:p-6 space-y-1.5">
-                      <div className="flex items-center gap-2 text-xs text-[#4E6156]">
-                        <span className="font-mono font-medium text-[#166534] tabular-nums">
-                          {plant.plantCode}
-                        </span>
-                        <span aria-hidden="true">·</span>
-                        <span className="truncate">{plant.category}</span>
+              <div className="lg:col-span-7 space-y-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                  {plants.slice(0, 4).map((plant) => (
+                    <Link
+                      key={plant.id}
+                      to="/plants"
+                      className="group rounded-2xl overflow-hidden border border-zinc-200 bg-white hover:border-[#166534] transition-colors flex flex-col"
+                    >
+                      <div className="h-52 w-full overflow-hidden bg-[#F6F8F6] flex items-center justify-center p-4">
+                        <ResilientImage
+                          src={plant.mainImage}
+                          alt={plant.plantName}
+                          fallbackTitle={plant.plantName}
+                          className="max-w-full max-h-full w-auto h-auto object-contain rounded-md"
+                        />
                       </div>
-                      <h3 className="text-xl font-semibold text-[#0F1F17]">
-                        {plant.plantName}
-                      </h3>
-                      <p className="text-xs italic text-[#4E6156] truncate">
-                        {plant.scientificName}
-                      </p>
-                    </div>
-                  </Link>
-                ))}
+                      <div className="p-5 sm:p-6 space-y-1.5">
+                        <div className="flex items-center gap-2 text-xs text-[#4E6156]">
+                          <span className="font-mono font-medium text-[#166534] tabular-nums">
+                            {plant.plantCode}
+                          </span>
+                          <span aria-hidden="true">·</span>
+                          <span className="truncate">{plant.category}</span>
+                        </div>
+                        <h3 className="text-xl font-semibold text-[#0F1F17]">
+                          {plant.plantName}
+                        </h3>
+                        <p className="text-xs italic text-[#4E6156] truncate">
+                          {plant.scientificName}
+                        </p>
+                      </div>
+                    </Link>
+                  ))}
+                </div>
+                {plants.length > 4 && (
+                  <p className="text-xs text-[#4E6156] text-right">
+                    Menampilkan 4 dari {plants.length} jenis pohon resmi Aksi Tanam ·{' '}
+                    <Link
+                      to="/plants"
+                      className="font-semibold text-[#166534] hover:underline"
+                    >
+                      Lihat Semua Spesies
+                    </Link>
+                  </p>
+                )}
               </div>
             </div>
           </div>

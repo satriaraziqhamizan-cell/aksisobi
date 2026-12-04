@@ -2,13 +2,26 @@ export type PlantRecordStatus = 'Draft' | 'Published' | 'Archived';
 export type EventStatus = 'Upcoming' | 'Ongoing' | 'Completed';
 export type CardTemplateId = 'forest' | 'botanical' | 'earth';
 
+export interface PlantReferenceUrl {
+  label: string;
+  url: string;
+}
+
 export interface PlantSpecies {
   id: string;
   plantCode: string;
   plantName: string;
   scientificName: string;
+  localNames?: string;
+  taxonomy?: string;
   category: string;
+  conservationStatus?: string;
+  cultivationNote?: string;
+  coordinatorNote?: string;
   mainImage: string;
+  galleryImages?: string[];
+  photoAttribution?: string;
+  referenceUrls?: PlantReferenceUrl[];
   overview: string;
   characteristics: {
     treeType: string;

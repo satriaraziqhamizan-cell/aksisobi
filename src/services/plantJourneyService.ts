@@ -204,19 +204,28 @@ export function getMovementStats(): {
   speciesNamesSummary: string;
 } {
   const store = getInitialStore();
-  const completedTrees = store.events
-    .filter((e) => e.status === 'Completed')
-    .reduce((sum, e) => sum + e.treesPlantedTarget, 0);
+  const completedEvents = store.events.filter(
+    (e) => e.status === 'Completed'
+  );
+  const completedTrees = completedEvents.reduce(
+    (sum, e) => sum + e.treesPlantedTarget,
+    0
+  );
 
   const totalTreesPlanted =
     completedTrees > 0
       ? completedTrees
       : store.events.reduce((sum, e) => sum + e.treesPlantedTarget, 0);
 
-  const totalVolunteers = store.events.reduce(
+  const completedVolunteers = completedEvents.reduce(
     (sum, e) => sum + e.volunteerCount,
     0
   );
+
+  const totalVolunteers =
+    completedVolunteers > 0
+      ? completedVolunteers
+      : store.events.reduce((sum, e) => sum + e.volunteerCount, 0);
 
   const speciesNamesSummary = store.plants
     .map((p) => p.plantName)
@@ -684,7 +693,7 @@ export function createPlantSpecies(input: {
     plantName: input.plantName.trim(),
     scientificName: input.scientificName.trim(),
     category: input.category.trim() || 'Pohon Peneduh & Konservasi',
-    mainImage: input.mainImage || MEDIA_ASSETS.ketapangMain,
+    mainImage: input.mainImage || MEDIA_ASSETS.gaharuMain,
     overview: input.overview.trim(),
     characteristics: {
       treeType: 'Pohon berkayu peneduh dan konservasi lahan',

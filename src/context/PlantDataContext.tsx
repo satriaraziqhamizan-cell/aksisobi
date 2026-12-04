@@ -35,11 +35,15 @@ import type {
 } from '../types/plantJourney';
 import {
   ackWebhookInbox,
+  cleanupDuplicateAndEmptyJourneysInFirestore,
   enrichJourneyDoc,
   fetchGoogleSheetRows,
   fetchJourneyByCodeFromFirestore,
   fetchWebhookInbox,
   importFormRowsToFirestore,
+  normalizeParticipantNameKey,
+  reconcileCuratedVolunteersInFirestore,
+  renumberJourneysSequentiallyInFirestore,
   saveIntegrationSettingsInFirestore,
   seedInitialCatalogAndSamples,
   type ExistingFingerprintEntry,
@@ -72,6 +76,7 @@ interface PlantDataContextValue {
   resolveJourneyByCode: (code: string) => Promise<EnrichedPlantJourney | null>;
   getPlantByIdOrCode: (id: string) => PlantSpecies | undefined;
   getEventBySlug: (slug: string) => EventItem | undefined;
+  renumberAllJourneys: () => Promise<{ movedCount: number; totalCount: number }>;
   movementStats: {
     totalTreesPlanted: number;
     totalSpecies: number;
@@ -131,6 +136,8 @@ export function PlantDataProvider({ children }: { children: ReactNode }) {
 
   const seededRef = useRef(false);
   const syncingRef = useRef(false);
+  const reconcilingRef = useRef(false);
+  const cleanedDuplicatesRef = useRef(false);
 
   const isAdmin = Boolean(
     user &&
@@ -260,10 +267,29 @@ export function PlantDataProvider({ children }: { children: ReactNode }) {
     return unsubSettings;
   }, [isAdmin]);
 
-  const plants = useMemo(
-    () => (rawPlants && rawPlants.length > 0 ? rawPlants : SEED_PLANTS),
-    [rawPlants]
-  );
+  const plants = useMemo(() => {
+    const seedById = new Map(SEED_PLANTS.map((p) => [p.id, p]));
+    const mergedMap = new Map<string, PlantSpecies>();
+
+    // Always expose the updated official 8 species
+    for (const seedPlant of SEED_PLANTS) {
+      mergedMap.set(seedPlant.id, seedPlant);
+    }
+
+    // Preserve any extra custom species added by Admin in Firestore while excluding deprecated Ketapang
+    if (rawPlants) {
+      for (const remote of rawPlants) {
+        if (remote.id === 'plant-ketapang') continue;
+        if (!seedById.has(remote.id)) {
+          mergedMap.set(remote.id, remote);
+        }
+      }
+    }
+
+    return Array.from(mergedMap.values()).sort((a, b) =>
+      a.plantCode.localeCompare(b.plantCode)
+    );
+  }, [rawPlants]);
 
   const events = useMemo(
     () => (rawEvents && rawEvents.length > 0 ? rawEvents : SEED_EVENTS),
@@ -308,6 +334,69 @@ export function PlantDataProvider({ children }: { children: ReactNode }) {
 
   const catalogLoaded = plantsLoaded && eventsLoaded;
   const firestoreReady = Boolean(rawPlants && rawEvents);
+
+  // 4b. Reconcile curated volunteer profiles, remove Satria/Nadia, and auto-clean duplicates/empty photos once per Admin session
+  useEffect(() => {
+    if (!isAdmin) {
+      cleanedDuplicatesRef.current = false;
+      return;
+    }
+    if (!firestoreReady || !journeysLoaded) return;
+    if (cleanedDuplicatesRef.current) return;
+    cleanedDuplicatesRef.current = true;
+
+    const workingDocs = (rawJourneys || []).map((d) => ({ ...d }));
+    const plantId = plants[0]?.id || 'plant-gaharu';
+    const eventId = events[1]?.id || events[0]?.id || 'evt-coastal-canopy';
+
+    void (async () => {
+      reconcilingRef.current = true;
+      try {
+        const recRes = await reconcileCuratedVolunteersInFirestore(workingDocs, {
+          defaultPlantId: plantId,
+          defaultEventId: eventId,
+          defaultPlantingDate: integrationSettings.defaultPlantingDate,
+          defaultLocation: 'Kawasan Hijau Universitas Jambi',
+        });
+
+        const nonLegacyDocs = workingDocs.filter((d) => {
+          const key = normalizeParticipantNameKey(d.fullName || '');
+          return key !== 'satria raziq hamizan' && key !== 'nadia putri lestari';
+        });
+        const cleanRes = await cleanupDuplicateAndEmptyJourneysInFirestore(
+          nonLegacyDocs
+        );
+
+        const parts: string[] = [];
+        if (recRes.upsertedNames.length > 0) {
+          parts.push(
+            `${recRes.upsertedNames.length} profil volunteer diperbarui`
+          );
+        }
+        if (recRes.deletedLegacyCount > 0) {
+          parts.push(`${recRes.deletedLegacyCount} data lama dihapus`);
+        }
+        if (cleanRes.deletedCodes.length > 0) {
+          parts.push(
+            `${cleanRes.deletedDuplicateCount} ganda & ${cleanRes.deletedEmptyPhotoCount} tanpa foto dirapikan`
+          );
+        }
+        if (parts.length > 0) {
+          setLastAutoSyncNotice(`Pembaruan otomatis: ${parts.join(', ')}.`);
+        }
+      } finally {
+        reconcilingRef.current = false;
+      }
+    })();
+  }, [
+    isAdmin,
+    firestoreReady,
+    journeysLoaded,
+    rawJourneys,
+    plants,
+    events,
+    integrationSettings.defaultPlantingDate,
+  ]);
 
   // 5. Google Form Sync (both Sheet CSV auto-fetch & Apps Script Webhook inbox)
   const syncGoogleSheetNow = useCallback(
@@ -425,7 +514,7 @@ export function PlantDataProvider({ children }: { children: ReactNode }) {
     if (!isAdmin || !firestoreReady || !journeysLoaded) return;
 
     const runSilentAutoSync = async () => {
-      if (syncingRef.current || !user) return;
+      if (syncingRef.current || reconcilingRef.current || !user) return;
       try {
         const idToken = await user.getIdToken();
         const webhookRows = await fetchWebhookInbox(idToken);
@@ -578,25 +667,57 @@ export function PlantDataProvider({ children }: { children: ReactNode }) {
     [events]
   );
 
+  const renumberAllJourneys = useCallback(async () => {
+    if (!user || !isAdmin) {
+      throw new Error('Login Admin diperlukan untuk merapikan urutan ID.');
+    }
+    const docsSnapshot = (rawJourneys || []).map((d) => ({ ...d }));
+    if (docsSnapshot.length === 0) {
+      return { movedCount: 0, totalCount: 0 };
+    }
+    reconcilingRef.current = true;
+    try {
+      const res = await renumberJourneysSequentiallyInFirestore(docsSnapshot);
+      if (res.movedCount > 0) {
+        setLastAutoSyncNotice(
+          `Urutan ID Card dirapikan berurutan (SB26-0001 s.d. SB26-${String(res.totalCount).padStart(4, '0')}).`
+        );
+      }
+      return res;
+    } finally {
+      reconcilingRef.current = false;
+    }
+  }, [user, isAdmin, rawJourneys]);
+
   const movementStats = useMemo(() => {
-    const completedTrees = events
-      .filter((e) => e.status === 'Completed')
-      .reduce((sum, e) => sum + e.treesPlantedTarget, 0);
+    const completedEvents = events.filter((e) => e.status === 'Completed');
+    const completedTrees = completedEvents.reduce(
+      (sum, e) => sum + e.treesPlantedTarget,
+      0
+    );
 
     const totalTreesPlanted =
       completedTrees > 0
         ? completedTrees
         : events.reduce((sum, e) => sum + e.treesPlantedTarget, 0);
 
-    const totalVolunteers = Math.max(
-      events.reduce((sum, e) => sum + e.volunteerCount, 0),
-      journeys.length
+    const completedVolunteers = completedEvents.reduce(
+      (sum, e) => sum + e.volunteerCount,
+      0
     );
 
-    const speciesNamesSummary = plants
-      .map((p) => p.plantName)
-      .slice(0, 3)
-      .join(', ');
+    const totalVolunteers =
+      completedVolunteers > 0
+        ? completedVolunteers
+        : events.reduce((sum, e) => sum + e.volunteerCount, 0);
+
+    const speciesNamesSummary =
+      plants.length > 3
+        ? `${plants
+            .slice(0, 3)
+            .map((p) => p.plantName)
+            .join(', ')} & ${plants.length - 3} jenis lainnya`
+        : plants.map((p) => p.plantName).join(', ');
 
     return {
       totalTreesPlanted,
@@ -604,7 +725,7 @@ export function PlantDataProvider({ children }: { children: ReactNode }) {
       totalVolunteers,
       speciesNamesSummary,
     };
-  }, [events, plants, journeys.length]);
+  }, [events, plants]);
 
   const value: PlantDataContextValue = {
     authReady,
@@ -624,6 +745,7 @@ export function PlantDataProvider({ children }: { children: ReactNode }) {
     resolveJourneyByCode,
     getPlantByIdOrCode,
     getEventBySlug,
+    renumberAllJourneys,
     movementStats,
   };
 

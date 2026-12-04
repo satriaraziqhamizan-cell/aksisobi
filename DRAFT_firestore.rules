@@ -42,15 +42,40 @@ service cloud.firestore {
         'mainImage', 'overview', 'characteristics', 'benefits', 'careGuide', 'createdAt'
       ]) &&
       data.keys().hasOnly([
-        'id', 'plantCode', 'plantName', 'scientificName', 'category',
-        'mainImage', 'overview', 'characteristics', 'benefits', 'careGuide', 'createdAt'
+        'id', 'plantCode', 'plantName', 'scientificName', 'localNames', 'taxonomy',
+        'category', 'conservationStatus', 'cultivationNote', 'coordinatorNote',
+        'mainImage', 'galleryImages', 'photoAttribution', 'referenceUrls',
+        'overview', 'characteristics', 'benefits', 'careGuide', 'createdAt'
       ]) &&
       isValidId(data.id) &&
       data.plantCode is string && data.plantCode.size() >= 1 && data.plantCode.size() <= 24 &&
       data.plantName is string && data.plantName.size() >= 1 && data.plantName.size() <= 100 &&
       data.scientificName is string && data.scientificName.size() >= 1 && data.scientificName.size() <= 140 &&
+      (!('localNames' in data) || (data.localNames is string && data.localNames.size() <= 240)) &&
+      (!('taxonomy' in data) || (data.taxonomy is string && data.taxonomy.size() <= 320)) &&
       data.category is string && data.category.size() >= 1 && data.category.size() <= 100 &&
+      (!('conservationStatus' in data) || (data.conservationStatus is string && data.conservationStatus.size() <= 240)) &&
+      (!('cultivationNote' in data) || (data.cultivationNote is string && data.cultivationNote.size() <= 500)) &&
+      (!('coordinatorNote' in data) || (data.coordinatorNote is string && data.coordinatorNote.size() <= 600)) &&
       data.mainImage is string && data.mainImage.size() <= 220000 &&
+      (!('galleryImages' in data) || (
+        data.galleryImages is list &&
+        data.galleryImages.size() <= 6 &&
+        (data.galleryImages.size() == 0 || data.galleryImages[0] is string)
+      )) &&
+      (!('photoAttribution' in data) || (data.photoAttribution is string && data.photoAttribution.size() <= 300)) &&
+      (!('referenceUrls' in data) || (
+        data.referenceUrls is list &&
+        data.referenceUrls.size() <= 6 &&
+        (
+          data.referenceUrls.size() == 0 ||
+          (
+            data.referenceUrls[0] is map &&
+            data.referenceUrls[0].keys().hasAll(['label', 'url']) &&
+            data.referenceUrls[0].keys().hasOnly(['label', 'url'])
+          )
+        )
+      )) &&
       data.overview is string && data.overview.size() >= 1 && data.overview.size() <= 1200 &&
       data.characteristics is map &&
       data.benefits is list && data.benefits.size() <= 10 &&
@@ -215,12 +240,15 @@ service cloud.firestore {
             existing().status == 'Published' &&
             incoming().status == existing().status &&
             incoming().fullName == existing().fullName &&
-            incoming().plantId == existing().plantId &&
             incoming().eventId == existing().eventId &&
             incoming().cardFrontPhoto == existing().cardFrontPhoto &&
             incoming().diff(existing()).affectedKeys().hasOnly([
-              'participantPlantPhoto', 'plantPhoto', 'personalMessage', 'updatedAt'
-            ])
+              'participantPlantPhoto', 'plantPhoto', 'personalMessage', 'plantId', 'updatedAt'
+            ]) &&
+            (
+              incoming().plantId == existing().plantId ||
+              exists(/databases/$(database)/documents/plants/$(incoming().plantId))
+            )
           )
         );
       allow delete: if isAdmin() && isValidId(recordCode);

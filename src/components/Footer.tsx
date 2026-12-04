@@ -111,7 +111,7 @@ export function Footer() {
                   rel="noopener noreferrer"
                   className="hover:text-[#166534] transition-colors"
                 >
-                  Pendaftaran Relawan (Google Form)
+                  Pendaftaran Volunteer (Google Form)
                 </a>
               </li>
             </ul>

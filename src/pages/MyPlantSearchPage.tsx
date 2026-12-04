@@ -4,6 +4,7 @@ import { ArrowRight, QrCode, Search, AlertCircle, Lock } from 'lucide-react';
 import { usePlantData } from '../context/PlantDataContext';
 import { Navbar } from '../components/Navbar';
 import { Footer } from '../components/Footer';
+import { MEDIA_ASSETS } from '../data/seedData';
 import { BackButton } from '../components/BackButton';
 import { QrScannerPanel } from '../components/QrScannerPanel';
 
@@ -62,6 +63,16 @@ export function MyPlantSearchPage() {
 
           {/* Search & Scan Panel */}
           <section className="max-w-xl mx-auto text-center space-y-5">
+            <div className="flex justify-center">
+              <img
+                src={MEDIA_ASSETS.partnerLogosStrip}
+                alt="Logo Pertamina, Sobat Bumi Indonesia, Universitas Jambi, dan Aksi Sobat Bumi UNJA"
+                className="h-11 sm:h-12 w-auto object-contain"
+                style={{
+                  clipPath: 'inset(6.5% 2.4% 9.5% 2.4% round 9999px)',
+                }}
+              />
+            </div>
             <p className="text-sm font-medium text-[#166534]">
               Jejak Pohonku
             </p>

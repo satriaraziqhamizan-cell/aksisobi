@@ -52,12 +52,12 @@ export function GrowthTimeline({ updates, plantName }: GrowthTimelineProps) {
           key={item.id}
           className="border border-zinc-200 bg-white rounded-2xl overflow-hidden flex flex-col"
         >
-          <div className="aspect-[4/3] w-full overflow-hidden bg-zinc-100">
+          <div className="aspect-[4/3] w-full overflow-hidden bg-[#F6F8F6] flex items-center justify-center">
             <ResilientImage
               src={item.photo}
               alt={`${localizeGrowthTitle(item.title)} - ${plantName}`}
               fallbackTitle={localizeGrowthTitle(item.title)}
-              className="w-full h-full object-cover"
+              className="w-full h-full object-contain"
             />
           </div>
           <div className="p-6 sm:p-7 flex-1 flex flex-col justify-between space-y-3">

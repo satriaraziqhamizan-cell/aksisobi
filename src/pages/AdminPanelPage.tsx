@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import {
+  AlertTriangle,
   ArrowUpRight,
   Calendar,
   Camera,
@@ -10,7 +11,9 @@ import {
   Edit3,
   FileArchive,
   FileSpreadsheet,
+  Globe,
   Link2,
+  ListOrdered,
   Loader2,
   LogOut,
   Plus,
@@ -24,12 +27,15 @@ import {
 import { signOutFirebase } from '../firebase';
 import { usePlantData } from '../context/PlantDataContext';
 import {
+  analyzeDuplicateAndEmptyJourneys,
+  cleanupDuplicateAndEmptyJourneysInFirestore,
   createEventInFirestore,
   createJourneyInFirestore,
   createPlantSpeciesInFirestore,
   deleteEventInFirestore,
   deleteJourneyInFirestore,
   fetchWebhookConfig,
+  findIdNumberingGaps,
   getNextPlantIdCodeFromExisting,
   importFormRowsToFirestore,
   saveIntegrationSettingsInFirestore,
@@ -49,7 +55,13 @@ import { PlantCard } from '../components/PlantCard';
 import { BackButton } from '../components/BackButton';
 import { QRDisplay } from '../components/QRDisplay';
 import { ResilientImage } from '../components/ResilientImage';
-import { getPlantDirectUrl } from '../utils/qrLinks';
+import {
+  getCustomQrOrigin,
+  getPlantDirectUrl,
+  getPublicAppOrigin,
+  isTemporaryPreviewOrigin,
+  setCustomQrOrigin,
+} from '../utils/qrLinks';
 import {
   downloadAllCocardsZip,
   downloadParticipantCocardZip,
@@ -94,8 +106,7 @@ function parseQuickCsvRows(rawText: string): FormSubmissionRow[] {
       (c, idx) =>
         idx > 0 &&
         !c.startsWith('http') &&
-        (c.toLowerCase().includes('tabebuya') ||
-          c.toLowerCase().includes('ketapang') ||
+        (/(gaharu|mahoni|meranti|durian|alpokat|alpukat|matoa|kelor|tabebuya)/i.test(c) ||
           c.toLowerCase().startsWith('pl-'))
     );
     const photoCol = cols.find((c) => c.startsWith('http')) || '';
@@ -139,6 +150,7 @@ export function AdminPanelPage() {
     lastAutoSyncNotice,
     syncingGForm,
     syncGoogleSheetNow,
+    renumberAllJourneys,
   } = usePlantData();
 
   const [activeTab, setActiveTab] = useState<AdminTab>('participants');
@@ -190,6 +202,15 @@ export function AdminPanelPage() {
   } | null>(null);
   const [rowDownloadingKey, setRowDownloadingKey] = useState<string | null>(null);
   const [confirmDeleteCode, setConfirmDeleteCode] = useState<string | null>(null);
+  const [confirmCleanupAll, setConfirmCleanupAll] = useState(false);
+  const [confirmDeleteSelected, setConfirmDeleteSelected] = useState(false);
+  const [cleaningUp, setCleaningUp] = useState(false);
+  const [confirmRenumberIds, setConfirmRenumberIds] = useState(false);
+  const [renumberingIds, setRenumberingIds] = useState(false);
+  const [qrOriginDraft, setQrOriginDraft] = useState(() => getCustomQrOrigin());
+  const [qrOriginRevision, setQrOriginRevision] = useState(0);
+  const [qrOriginSavedNotice, setQrOriginSavedNotice] = useState('');
+  const [qrOriginError, setQrOriginError] = useState('');
   const [editingRecordCode, setEditingRecordCode] = useState<string | null>(null);
   const [editNameDraft, setEditNameDraft] = useState('');
   const [editProdiDraft, setEditProdiDraft] = useState('');
@@ -200,7 +221,7 @@ export function AdminPanelPage() {
   const [fullName, setFullName] = useState('');
   const [studyProgram, setStudyProgram] = useState('');
   const [selectedPlantId, setSelectedPlantId] = useState(
-    () => plants[0]?.id || 'plant-tabebuya'
+    () => plants[0]?.id || 'plant-gaharu'
   );
   const [selectedEventId, setSelectedEventId] = useState(
     () => events[1]?.id || events[0]?.id || 'evt-coastal-canopy'
@@ -223,8 +244,8 @@ export function AdminPanelPage() {
   const [evtLocation, setEvtLocation] = useState('');
   const [evtDescription, setEvtDescription] = useState('');
   const [evtStatus, setEvtStatus] = useState<EventStatus>('Upcoming');
-  const [evtTrees, setEvtTrees] = useState('150');
-  const [evtVolunteers, setEvtVolunteers] = useState('50');
+  const [evtTrees, setEvtTrees] = useState('100');
+  const [evtVolunteers, setEvtVolunteers] = useState('39');
   const [evtCoverImage, setEvtCoverImage] = useState('');
   const [evtNotice, setEvtNotice] = useState('');
   const [evtError, setEvtError] = useState('');
@@ -468,7 +489,133 @@ export function AdminPanelPage() {
   const handleConfirmDeleteRecord = async (code: string) => {
     await deleteJourneyInFirestore(code);
     setConfirmDeleteCode(null);
+    setSelectedCodes((prev) => prev.filter((c) => c !== code));
     setParticipantNotice(`Data peserta ${code} telah dihapus.`);
+  };
+
+  const cleanupCandidates = journeys.map((j) => ({
+    plantIdCode: j.record.plantIdCode,
+    fullName: j.participant.fullName,
+    studyProgram: j.participant.studyProgram || '',
+    cardFrontPhoto: j.record.cardFrontPhoto || '',
+    plantPhoto: j.record.plantPhoto || '',
+    participantPlantPhoto: j.record.participantPlantPhoto || '',
+  }));
+
+  const cleanupPreview = analyzeDuplicateAndEmptyJourneys(cleanupCandidates, {
+    includeAllWithoutCardPhoto: true,
+  });
+
+  const handleCleanupDuplicatesAndEmpty = async () => {
+    if (cleanupPreview.toDelete.length === 0) return;
+    setCleaningUp(true);
+    setParticipantError('');
+    try {
+      const res = await cleanupDuplicateAndEmptyJourneysInFirestore(
+        cleanupCandidates,
+        { includeAllWithoutCardPhoto: true }
+      );
+      setConfirmCleanupAll(false);
+      setSelectedCodes((prev) =>
+        prev.filter((c) => !res.deletedCodes.includes(c))
+      );
+      setParticipantNotice(
+        `Berhasil merapikan daftar: ${res.deletedDuplicateCount} nama ganda & ${res.deletedEmptyPhotoCount} data tanpa foto dihapus.`
+      );
+    } catch (err) {
+      setParticipantError(
+        err instanceof Error
+          ? err.message
+          : 'Gagal menghapus data ganda dan data tanpa foto.'
+      );
+    } finally {
+      setCleaningUp(false);
+    }
+  };
+
+  const handleDeleteSelectedRecords = async (codesToDelete: string[]) => {
+    if (codesToDelete.length === 0) return;
+    setCleaningUp(true);
+    setParticipantError('');
+    try {
+      for (const code of codesToDelete) {
+        await deleteJourneyInFirestore(code);
+      }
+      setSelectedCodes((prev) => prev.filter((c) => !codesToDelete.includes(c)));
+      setConfirmDeleteSelected(false);
+      setParticipantNotice(
+        `${codesToDelete.length} data peserta terpilih berhasil dihapus.`
+      );
+    } catch (err) {
+      setParticipantError(
+        err instanceof Error
+          ? err.message
+          : 'Gagal menghapus beberapa data terpilih.'
+      );
+    } finally {
+      setCleaningUp(false);
+    }
+  };
+
+  const idGapInfo = findIdNumberingGaps(
+    journeys.map((j) => j.record.plantIdCode)
+  );
+  const activeQrOrigin = getPublicAppOrigin();
+  const isTempQrOrigin = isTemporaryPreviewOrigin(activeQrOrigin);
+  const hasCustomQrOrigin = Boolean(getCustomQrOrigin());
+
+  const handleRenumberIds = async () => {
+    setRenumberingIds(true);
+    setParticipantError('');
+    try {
+      const res = await renumberAllJourneys();
+      setConfirmRenumberIds(false);
+      setSelectedCodes([]);
+      setSelectedJourneyCode('SB26-0001');
+      setParticipantNotice(
+        res.movedCount > 0
+          ? `Berhasil merapikan ${res.movedCount} ID Card menjadi berurutan SB26-0001 s.d. SB26-${String(res.totalCount).padStart(4, '0')}.`
+          : 'Urutan ID Card sudah rapi dan berurutan.'
+      );
+    } catch (err) {
+      setParticipantError(
+        err instanceof Error
+          ? err.message
+          : 'Gagal merapikan urutan nomor ID Card.'
+      );
+    } finally {
+      setRenumberingIds(false);
+    }
+  };
+
+  const handleSaveQrOrigin = (e: FormEvent) => {
+    e.preventDefault();
+    setQrOriginError('');
+    setQrOriginSavedNotice('');
+    try {
+      const saved = setCustomQrOrigin(qrOriginDraft);
+      setQrOriginDraft(saved);
+      setQrOriginRevision((v) => v + 1);
+      setQrOriginSavedNotice(
+        saved
+          ? `Domain QR permanen disetel ke ${saved}. Semua QR Cocard kini mengarah ke alamat tersebut.`
+          : 'Kembali menggunakan alamat web aktif saat ini.'
+      );
+    } catch (err) {
+      setQrOriginError(
+        err instanceof Error
+          ? err.message
+          : 'Format URL tidak valid. Contoh: https://aksi-sobat-bumi.web.app'
+      );
+    }
+  };
+
+  const handleResetQrOrigin = () => {
+    setCustomQrOrigin('');
+    setQrOriginDraft('');
+    setQrOriginError('');
+    setQrOriginRevision((v) => v + 1);
+    setQrOriginSavedNotice('Domain QR dikembalikan ke alamat web aktif saat ini.');
   };
 
   const triggerRowPhotoUpload = (
@@ -598,8 +745,8 @@ export function AdminPanelPage() {
     setEvtLocation('');
     setEvtDescription('');
     setEvtStatus('Upcoming');
-    setEvtTrees('150');
-    setEvtVolunteers('50');
+    setEvtTrees('100');
+    setEvtVolunteers('39');
     setEvtCoverImage('');
   };
 
@@ -891,7 +1038,7 @@ function onFormSubmit(e) {
                 <div className="flex flex-wrap items-start justify-between gap-4">
                   <div className="space-y-1">
                     <h2 className="font-editorial text-2xl sm:text-3xl font-medium">
-                      Terbitkan Plant ID, Halaman QR &amp; Kartu Portrait
+                      Terbitkan Plant ID, Halaman QR &amp; ID Card Landscape
                     </h2>
                     <p className="text-sm text-[#0F1F17]/75 max-w-2xl">
                       Sambungkan Google Form / Google Sheets secara langsung
@@ -1008,7 +1155,7 @@ function onFormSubmit(e) {
                       id="adm-template"
                       type="text"
                       readOnly
-                      value="Cocard Aksi Sobi 2026 (9.5 × 13.5 cm)"
+                      value="Cocard Aksi Sobi 2026 (ID Card Landscape)"
                       className="w-full px-3.5 py-2.5 text-sm bg-white border border-[#0F1F17]/20 rounded-md text-[#0F1F17]/80"
                     />
                   </div>
@@ -1249,7 +1396,7 @@ function onFormSubmit(e) {
                       value={batchText}
                       onChange={(e) => setBatchText(e.target.value)}
                       placeholder={
-                        'Contoh:\nAhmad Fauzan, Kehutanan, Tabebuya, https://drive.google.com/open?id=...\nSiti Nurhaliza, Ilmu Lingkungan, Ketapang'
+                        'Contoh:\nAhmad Fauzan, Kehutanan, Gaharu, https://drive.google.com/open?id=...\nSiti Nurhaliza, Ilmu Lingkungan, Matoa'
                       }
                       className="w-full px-3.5 py-2.5 text-sm font-mono bg-white border border-[#0F1F17]/20 rounded-md"
                     />
@@ -1322,7 +1469,220 @@ function onFormSubmit(e) {
                       <Printer className="w-3.5 h-3.5" />
                       Cetak Semua
                     </button>
+
+                    {selectedFilteredJourneys.length > 0 &&
+                      (confirmDeleteSelected ? (
+                        <div className="inline-flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            disabled={cleaningUp}
+                            onClick={() =>
+                              void handleDeleteSelectedRecords(
+                                selectedFilteredJourneys.map(
+                                  (j) => j.record.plantIdCode
+                                )
+                              )
+                            }
+                            className="px-3 py-2 text-xs font-semibold rounded-md bg-[#991b1b] text-white hover:bg-[#7f1d1d] disabled:opacity-60 whitespace-nowrap"
+                          >
+                            {cleaningUp
+                              ? 'Menghapus...'
+                              : `Ya, Hapus (${selectedFilteredJourneys.length})`}
+                          </button>
+                          <button
+                            type="button"
+                            disabled={cleaningUp}
+                            onClick={() => setConfirmDeleteSelected(false)}
+                            className="px-2.5 py-2 text-xs font-medium rounded-md border border-[#0F1F17]/20 bg-white hover:bg-[#F6F8F6]"
+                          >
+                            Batal
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteSelected(true)}
+                          className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-md border border-[#991b1b]/30 text-[#991b1b] bg-white hover:bg-[#fee2e2] transition-colors whitespace-nowrap shrink-0"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                          Hapus Terpilih ({selectedFilteredJourneys.length})
+                        </button>
+                      ))}
                   </div>
+                </div>
+
+                {cleanupPreview.toDelete.length > 0 && (
+                  <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-lg bg-[#F6F8F6] border border-[#0F1F17]/15 text-xs">
+                    <div className="text-[#0F1F17]/80">
+                      Terdeteksi{' '}
+                      <strong className="text-[#0F1F17] tabular-nums">
+                        {cleanupPreview.duplicateCodes.length} nama ganda
+                      </strong>{' '}
+                      dan{' '}
+                      <strong className="text-[#0F1F17] tabular-nums">
+                        {cleanupPreview.emptyPhotoCodes.length} entri tanpa foto
+                      </strong>{' '}
+                      yang dapat dihapus agar daftar lebih rapi.
+                    </div>
+                    {confirmCleanupAll ? (
+                      <div className="inline-flex items-center gap-2">
+                        <button
+                          type="button"
+                          disabled={cleaningUp}
+                          onClick={() => void handleCleanupDuplicatesAndEmpty()}
+                          className="px-3.5 py-1.5 text-xs font-semibold rounded-md bg-[#991b1b] text-white hover:bg-[#7f1d1d] disabled:opacity-60"
+                        >
+                          {cleaningUp
+                            ? 'Membersihkan...'
+                            : `Ya, Hapus ${cleanupPreview.toDelete.length} Data`}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={cleaningUp}
+                          onClick={() => setConfirmCleanupAll(false)}
+                          className="px-3 py-1.5 text-xs font-medium rounded-md border border-[#0F1F17]/20 bg-white hover:bg-[#FFFFFF]"
+                        >
+                          Batal
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setConfirmCleanupAll(true)}
+                        className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold rounded-md bg-[#0F1F17] text-white hover:bg-[#991b1b] transition-colors whitespace-nowrap"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        Hapus Nama Double &amp; Tanpa Foto ({cleanupPreview.toDelete.length})
+                      </button>
+                    )}
+                  </div>
+                )}
+
+                {idGapInfo.hasGaps && (
+                  <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-lg bg-[#F6F8F6] border border-[#0F1F17]/15 text-xs">
+                    <div className="text-[#0F1F17]/80 space-y-0.5 max-w-2xl">
+                      <p className="font-semibold text-[#0F1F17] flex items-center gap-1.5">
+                        <ListOrdered className="w-3.5 h-3.5 text-[#166534] shrink-0" />
+                        <span>
+                          Nomor ID memiliki selang ({idGapInfo.missingCodes.length} nomor kosong):{' '}
+                          <span className="font-mono tabular-nums">
+                            {idGapInfo.missingCodes.slice(0, 6).join(', ')}
+                            {idGapInfo.missingCodes.length > 6
+                              ? `, +${idGapInfo.missingCodes.length - 6} lainnya`
+                              : ''}
+                          </span>
+                        </span>
+                      </p>
+                      <p className="text-[#4E6156]">
+                        Nomor kosong muncul karena data ganda/tanpa foto sebelumnya dihapus.
+                        Bila disengaja untuk nomor cadangan, biarkan saja; bila ingin urut rapat sebelum cetak, rapikan ke{' '}
+                        <span className="font-mono tabular-nums">
+                          SB26-0001 – {idGapInfo.sequentialMaxCode}
+                        </span>
+                        .
+                      </p>
+                    </div>
+                    {confirmRenumberIds ? (
+                      <div className="inline-flex items-center gap-2">
+                        <button
+                          type="button"
+                          disabled={renumberingIds}
+                          onClick={() => void handleRenumberIds()}
+                          className="px-3.5 py-1.5 text-xs font-semibold rounded-md bg-[#14532D] text-white hover:bg-[#166534] disabled:opacity-60 whitespace-nowrap"
+                        >
+                          {renumberingIds
+                            ? 'Merapikan...'
+                            : `Ya, Urutkan ke SB26-0001 – ${idGapInfo.sequentialMaxCode}`}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={renumberingIds}
+                          onClick={() => setConfirmRenumberIds(false)}
+                          className="px-3 py-1.5 text-xs font-medium rounded-md border border-[#0F1F17]/20 bg-white hover:bg-[#FFFFFF]"
+                        >
+                          Batal
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setConfirmRenumberIds(true)}
+                        className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold rounded-md bg-[#0F1F17] text-white hover:bg-[#166534] transition-colors whitespace-nowrap shrink-0"
+                      >
+                        <ListOrdered className="w-3.5 h-3.5" />
+                        Rapikan Urutan ID (SB26-0001 – {idGapInfo.sequentialMaxCode})
+                      </button>
+                    )}
+                  </div>
+                )}
+
+                <div
+                  className={`p-3.5 rounded-lg border text-xs space-y-2.5 ${
+                    isTempQrOrigin
+                      ? 'bg-[#FFFBEB] border-[#D97706]/35 text-[#0F1F17]'
+                      : 'bg-[#F6F8F6] border-[#0F1F17]/15 text-[#0F1F17]'
+                  }`}
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div className="space-y-0.5 max-w-3xl">
+                      <p className="font-semibold flex items-center gap-1.5">
+                        {isTempQrOrigin ? (
+                          <AlertTriangle className="w-3.5 h-3.5 text-[#B45309] shrink-0" />
+                        ) : (
+                          <Globe className="w-3.5 h-3.5 text-[#166534] shrink-0" />
+                        )}
+                        <span>
+                          {isTempQrOrigin
+                            ? 'Alamat QR saat ini masih tautan pratinjau sementara (ais-pre-...run.app)'
+                            : 'Alamat QR Cocard Aktif'}
+                        </span>
+                      </p>
+                      <p className="text-[#0F1F17]/75 leading-relaxed">
+                        Target QR:{' '}
+                        <span className="font-mono text-[#166534] break-all">
+                          {activeQrOrigin}/plant/SB26-xxxx
+                        </span>
+                        {isTempQrOrigin
+                          ? ' — Pastikan mencetak kartu setelah aplikasi di-deploy permanen (buka lewat domain final atau tempel domain permanen di bawah agar link QR tidak mati).'
+                          : ''}
+                      </p>
+                    </div>
+                  </div>
+
+                  <form
+                    onSubmit={handleSaveQrOrigin}
+                    className="flex flex-wrap items-center gap-2 pt-0.5"
+                  >
+                    <input
+                      type="url"
+                      value={qrOriginDraft}
+                      onChange={(e) => setQrOriginDraft(e.target.value)}
+                      placeholder="Opsional: tempel domain deploy permanen (mis. https://aksi-sobat-bumi.web.app)"
+                      className="flex-1 min-w-[260px] px-3 py-1.5 text-xs font-mono bg-white border border-[#0F1F17]/20 rounded-md"
+                    />
+                    <button
+                      type="submit"
+                      className="px-3 py-1.5 text-xs font-semibold rounded-md bg-[#0F1F17] text-white hover:bg-[#166534] transition-colors whitespace-nowrap shrink-0"
+                    >
+                      Simpan Domain QR
+                    </button>
+                    {hasCustomQrOrigin && (
+                      <button
+                        type="button"
+                        onClick={handleResetQrOrigin}
+                        className="px-3 py-1.5 text-xs font-medium rounded-md border border-[#0F1F17]/20 bg-white hover:bg-[#F6F8F6] whitespace-nowrap shrink-0"
+                      >
+                        Reset ke Otomatis
+                      </button>
+                    )}
+                  </form>
+
+                  {qrOriginError && (
+                    <p className="text-[#991b1b] font-medium">{qrOriginError}</p>
+                  )}
+                  {qrOriginSavedNotice && (
+                    <p className="text-[#166534] font-medium">{qrOriginSavedNotice}</p>
+                  )}
                 </div>
 
                 <input
@@ -1683,6 +2043,7 @@ function onFormSubmit(e) {
                       </p>
                     </div>
                     <QRDisplay
+                      key={`${activeJourney.record.plantIdCode}-${qrOriginRevision}`}
                       plantIdCode={activeJourney.record.plantIdCode}
                       size={80}
                       showDownload
@@ -1690,7 +2051,7 @@ function onFormSubmit(e) {
                     />
                   </div>
                   <PlantCard
-                    key={activeJourney.record.id}
+                    key={`${activeJourney.record.id}-${qrOriginRevision}`}
                     journey={activeJourney}
                     allowTemplateSwitch
                     showPrintButton
@@ -1705,8 +2066,8 @@ function onFormSubmit(e) {
                   <div className="flex flex-wrap items-center justify-between gap-4 no-print bg-[#F6F8F6] p-4 rounded-xl border border-[#0F1F17]/12">
                     <div>
                       <h3 className="font-editorial text-xl font-medium">
-                        Mode Cetak Massal ({filteredJourneys.length} Kartu
-                        Portrait)
+                        Mode Cetak Massal ({filteredJourneys.length} ID Card
+                        Landscape)
                       </h3>
                       <p className="text-xs text-[#0F1F17]/70">
                         Siap dicetak (Depan &amp; QR Belakang per peserta).
@@ -1734,7 +2095,7 @@ function onFormSubmit(e) {
                   <div className="space-y-12">
                     {filteredJourneys.map((item) => (
                       <div
-                        key={item.record.id}
+                        key={`${item.record.id}-${qrOriginRevision}`}
                         className="p-6 border border-[#0F1F17]/15 rounded-xl bg-white break-inside-avoid"
                       >
                         <p className="text-xs font-mono text-[#4E6156] mb-4 no-print">
@@ -1886,7 +2247,7 @@ function onFormSubmit(e) {
                         htmlFor="evt-vol"
                         className="block text-xs font-semibold uppercase tracking-wider text-[#0F1F17]/70 mb-1.5"
                       >
-                        Relawan
+                        Volunteer
                       </label>
                       <input
                         id="evt-vol"
@@ -1952,12 +2313,12 @@ function onFormSubmit(e) {
                       className="border border-[#0F1F17]/12 bg-white rounded-xl overflow-hidden flex flex-col justify-between"
                     >
                       <div>
-                        <div className="aspect-[16/9] bg-[#F6F8F6]">
+                        <div className="aspect-[16/9] bg-[#F6F8F6] flex items-center justify-center">
                           <ResilientImage
                             src={evt.coverImage}
                             alt={evt.eventName}
                             fallbackTitle={evt.eventName}
-                            className="w-full h-full object-cover"
+                            className="w-full h-full object-contain"
                           />
                         </div>
                         <div className="p-5 space-y-2">
@@ -1978,7 +2339,7 @@ function onFormSubmit(e) {
                       <div className="px-5 py-3.5 border-t border-[#0F1F17]/10 flex items-center justify-between text-xs">
                         <span className="font-mono text-[#0F1F17]/60 tabular-nums">
                           {evt.treesPlantedTarget} pohon · {evt.volunteerCount}{' '}
-                          relawan
+                          volunteer
                         </span>
                         <div className="flex items-center gap-2">
                           <button
@@ -2216,7 +2577,7 @@ function onFormSubmit(e) {
                   </li>
                   <li>
                     Tambahkan <strong>Trigger → Event: From spreadsheet → On form submit</strong>.
-                    Setiap volunteer mendaftar, ID &amp; Kartu Portrait + foto
+                    Setiap volunteer mendaftar, ID &amp; ID Card Landscape + foto
                     depan otomatis terbit, sementara{' '}
                     <strong>slot foto Hari H tetap kosong</strong> agar peserta
                     tidak bingung.

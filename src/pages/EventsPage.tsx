@@ -64,12 +64,12 @@ export function EventsPage() {
               </h1>
             </div>
 
-            <div className="aspect-[16/9] rounded-2xl overflow-hidden border border-zinc-200 bg-zinc-100">
+            <div className="aspect-[16/9] rounded-2xl overflow-hidden border border-zinc-200 bg-[#F6F8F6] flex items-center justify-center">
               <ResilientImage
                 src={event.coverImage}
                 alt={event.eventName}
                 fallbackTitle={event.eventName}
-                className="w-full h-full object-cover"
+                className="w-full h-full object-contain"
               />
             </div>
 
@@ -91,7 +91,7 @@ export function EventsPage() {
                     </dd>
                   </div>
                   <div className="flex justify-between border-b border-zinc-200 pb-2.5">
-                    <dt className="text-[#4E6156]">Relawan</dt>
+                    <dt className="text-[#4E6156]">Volunteer</dt>
                     <dd className="font-mono font-semibold tabular-nums">
                       {event.volunteerCount} orang
                     </dd>
@@ -110,7 +110,7 @@ export function EventsPage() {
                   rel="noopener noreferrer"
                   className="w-full inline-flex items-center justify-center gap-2 py-3 px-4 text-sm font-semibold rounded-lg bg-[#14532D] text-white hover:bg-[#166534] transition-colors"
                 >
-                  Daftar Sebagai Relawan
+                  Daftar Sebagai Volunteer
                   <ArrowUpRight className="w-4 h-4" />
                 </a>
               </div>
@@ -139,7 +139,7 @@ export function EventsPage() {
               Aksi Hijau Sobat Bumi
             </h1>
             <p className="text-base text-[#4E6156] leading-relaxed">
-              Program penanaman dan pemantauan pohon bersama relawan di berbagai
+              Program penanaman dan pemantauan pohon bersama volunteer di berbagai
               kawasan resapan serta pesisir.
             </p>
           </div>
@@ -151,12 +151,12 @@ export function EventsPage() {
                 className="border border-zinc-200 bg-white rounded-2xl overflow-hidden flex flex-col justify-between hover:border-zinc-300 transition-colors"
               >
                 <div>
-                  <div className="aspect-[16/9] overflow-hidden bg-zinc-100">
+                  <div className="aspect-[16/9] overflow-hidden bg-[#F6F8F6] flex items-center justify-center">
                     <ResilientImage
                       src={evt.coverImage}
                       alt={evt.eventName}
                       fallbackTitle={evt.eventName}
-                      className="w-full h-full object-cover"
+                      className="w-full h-full object-contain"
                     />
                   </div>
                   <div className="p-6 sm:p-8 space-y-3">
@@ -179,7 +179,7 @@ export function EventsPage() {
                 </div>
                 <div className="px-6 sm:px-8 pb-6 sm:pb-7 pt-4 border-t border-zinc-100 flex items-center justify-between">
                   <span className="text-xs font-mono text-[#4E6156] tabular-nums">
-                    {evt.treesPlantedTarget} pohon · {evt.volunteerCount} relawan
+                    {evt.treesPlantedTarget} pohon · {evt.volunteerCount} volunteer
                   </span>
                   <Link
                     to={`/events/${evt.slug}`}

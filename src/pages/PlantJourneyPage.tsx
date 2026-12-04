@@ -1,4 +1,11 @@
-import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type FormEvent,
+} from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {
   ArrowDown,
@@ -6,6 +13,7 @@ import {
   Camera,
   Check,
   Edit3,
+  ExternalLink,
   Plus,
 } from 'lucide-react';
 import {
@@ -72,6 +80,12 @@ export function PlantJourneyPage() {
   const growthFileRef = useRef<HTMLInputElement>(null);
 
   const [showCardSection, setShowCardSection] = useState(true);
+  const [selectedSpeciesId, setSelectedSpeciesId] = useState<string>('');
+  const [speciesFilter, setSpeciesFilter] = useState<
+    'all' | 'konservasi' | 'buah' | 'peneduh-pangan'
+  >('all');
+  const [savingSpecies, setSavingSpecies] = useState(false);
+  const [botanicalPhotoIndex, setBotanicalPhotoIndex] = useState(0);
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'auto' });
@@ -81,6 +95,9 @@ export function PlantJourneyPage() {
     setLiveUpdates(null);
     setSingleJourney(null);
     setLoadingJourney(true);
+    setSelectedSpeciesId('');
+    setSpeciesFilter('all');
+    setBotanicalPhotoIndex(0);
   }, [plantId]);
 
   useEffect(() => {
@@ -130,6 +147,38 @@ export function PlantJourneyPage() {
   ]);
 
   const journey = adminJourney || singleJourney;
+
+  useEffect(() => {
+    if (journey?.plant?.id) {
+      setSelectedSpeciesId((prev) => prev || journey.plant.id);
+    }
+  }, [journey?.record.plantIdCode, journey?.plant?.id]);
+
+  useEffect(() => {
+    setBotanicalPhotoIndex(0);
+  }, [selectedSpeciesId]);
+
+  const filteredSpeciesOptions = useMemo(() => {
+    return plants.filter((sp) => {
+      if (speciesFilter === 'all') return true;
+      const cat = sp.category.toLowerCase();
+      if (speciesFilter === 'konservasi') {
+        return (
+          cat.includes('langka') ||
+          cat.includes('konservasi') ||
+          cat.includes('kanopi')
+        );
+      }
+      if (speciesFilter === 'buah') {
+        return cat.includes('buah') || cat.includes('agroforestri');
+      }
+      return (
+        cat.includes('peneduh') ||
+        cat.includes('pangan') ||
+        cat.includes('estetika')
+      );
+    });
+  }, [plants, speciesFilter]);
 
   useEffect(() => {
     if (!journey || !firestoreReady) return;
@@ -194,12 +243,25 @@ export function PlantJourneyPage() {
     );
   }
 
-  const { record, participant, plant, event } = journey;
+  const { record, participant, plant: recordPlant, event } = journey;
+  const activePlant =
+    plants.find((p) => p.id === (selectedSpeciesId || recordPlant.id)) ||
+    recordPlant;
+  const hasUnsavedSpeciesChange = activePlant.id !== recordPlant.id;
+
+  const botanicalPhotos = [
+    activePlant.mainImage,
+    ...(activePlant.galleryImages || []),
+  ].filter(Boolean);
+  const currentBotanicalPhoto =
+    botanicalPhotos[botanicalPhotoIndex] || activePlant.mainImage;
+
   const growthUpdates =
     liveUpdates !== null ? liveUpdates : journey.growthUpdates;
 
   const enrichedWithUpdates = {
     ...journey,
+    plant: activePlant,
     growthUpdates,
   };
 
@@ -229,6 +291,36 @@ export function PlantJourneyPage() {
   ) => {
     await updateJourneyPhotoInFirestore(record.plantIdCode, slot, dataUrl);
     setActionNotice('Foto Hari H berhasil tersimpan di halaman perjalanan Anda.');
+  };
+
+  const handleSaveSelectedSpecies = async () => {
+    if (!hasUnsavedSpeciesChange) return;
+    setSavingSpecies(true);
+    try {
+      if (firestoreReady) {
+        if (needsGoogleSignIn) {
+          const ok = await ensureVerifiedGoogleUser();
+          if (!ok) {
+            setSavingSpecies(false);
+            return;
+          }
+        }
+        await updateJourneyDetailsInFirestore(record.plantIdCode, {
+          plantId: activePlant.id,
+        });
+      }
+      setActionNotice(
+        `Jenis pohon berhasil diperbarui ke ${activePlant.plantName} (${activePlant.scientificName}) tanpa mengubah foto Anda.`
+      );
+    } catch (err) {
+      setActionNotice(
+        err instanceof Error
+          ? err.message
+          : 'Gagal menyimpan pilihan jenis pohon.'
+      );
+    } finally {
+      setSavingSpecies(false);
+    }
   };
 
   const handleSaveMessage = async (e: FormEvent) => {
@@ -282,7 +374,7 @@ export function PlantJourneyPage() {
           updateDate: growthDate,
           title: growthTitle,
           description: growthDesc,
-          photo: growthPhoto || plant.mainImage,
+          photo: growthPhoto || activePlant.mainImage,
         },
         activeUid
       );
@@ -315,7 +407,7 @@ export function PlantJourneyPage() {
         <section className="relative bg-[#0F2419] text-white py-12 sm:py-20 overflow-hidden no-print">
           <ResilientImage
             src={MEDIA_ASSETS.heroForest}
-            alt={`Latar alam perjalanan tanaman ${plant.plantName}`}
+            alt={`Latar alam perjalanan tanaman ${activePlant.plantName}`}
             fallbackTitle={participant.fullName}
             className="absolute inset-0 w-full h-full object-cover opacity-35"
           />
@@ -325,11 +417,19 @@ export function PlantJourneyPage() {
           />
 
           <div className="relative z-10 max-w-[1200px] mx-auto px-6 space-y-10">
-            <div>
+            <div className="flex flex-wrap items-center justify-between gap-4">
               <BackButton
                 fallbackTo="/my-plant"
                 label="Kembali"
                 variant="light"
+              />
+              <img
+                src={MEDIA_ASSETS.partnerLogosStrip}
+                alt="Logo Pertamina, Sobat Bumi Indonesia, Universitas Jambi, dan Aksi Sobat Bumi UNJA"
+                className="h-10 sm:h-12 w-auto object-contain"
+                style={{
+                  clipPath: 'inset(6.5% 2.4% 9.5% 2.4% round 9999px)',
+                }}
               />
             </div>
 
@@ -355,8 +455,8 @@ export function PlantJourneyPage() {
               </p>
 
               <p className="text-sm text-white/75">
-                {plant.plantName} (
-                <span className="italic">{plant.scientificName}</span>) ·{' '}
+                {activePlant.plantName} (
+                <span className="italic">{activePlant.scientificName}</span>) ·{' '}
                 {record.plantingDate}
               </p>
 
@@ -402,7 +502,7 @@ export function PlantJourneyPage() {
               <div className="lg:col-span-6 flex flex-col">
                 <ImageUploadSlot
                   src={record.participantPlantPhoto}
-                  alt={`${participant.fullName} bersama bibit pohon ${plant.plantName}`}
+                  alt={`${participant.fullName} bersama bibit pohon ${activePlant.plantName}`}
                   emptyTitle="Unggah Foto Bersama Bibit (Hari H)"
                   emptyDescription="Bagian ini masih kosong untuk peserta baru. Ketuk kotak ini saat hari penanaman untuk mengunggah foto Anda bersama pohon."
                   buttonLabel="Unggah Foto Bersama Tanaman"
@@ -415,21 +515,121 @@ export function PlantJourneyPage() {
                 />
                 <p className="text-xs text-[#4E6156] mt-3">
                   Dokumentasi {participant.fullName} bersama bibit{' '}
-                  {plant.plantName} pada Hari-H penanaman.
+                  {activePlant.plantName} pada Hari-H penanaman.
                 </p>
               </div>
 
-              <div className="lg:col-span-6 flex flex-col justify-between space-y-8">
+              <div className="lg:col-span-6 flex flex-col justify-between space-y-6">
                 <div className="space-y-3">
                   <p className="text-sm font-medium text-[#166534]">
-                    Kenali Pohonku
+                    Kenali Pohonku · {activePlant.plantCode}
                   </p>
                   <h2 className="text-4xl sm:text-5xl font-semibold text-[#0F1F17]">
-                    {plant.plantName}
+                    {activePlant.plantName}
                   </h2>
                   <p className="italic text-lg text-[#4E6156]">
-                    {plant.scientificName}
+                    {activePlant.scientificName}
                   </p>
+                </div>
+
+                {/* Filter & Pilih Jenis Tanaman yang Ditanam */}
+                <div className="p-4 sm:p-5 rounded-xl bg-white border border-zinc-200 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-xs font-semibold text-[#0F1F17]">
+                      Filter &amp; Pilih Jenis Tanaman yang Ditanam
+                    </p>
+                    <span className="text-[11px] font-mono text-[#166534]">
+                      Info botani otomatis menyesuaikan
+                    </span>
+                  </div>
+
+                  <div className="flex flex-wrap gap-1.5">
+                    {[
+                      { id: 'all', label: `Semua (${plants.length})` },
+                      { id: 'konservasi', label: 'Konservasi & Kanopi' },
+                      { id: 'buah', label: 'Pohon Buah' },
+                      { id: 'peneduh-pangan', label: 'Peneduh & Pangan' },
+                    ].map((tab) => (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        onClick={() =>
+                          setSpeciesFilter(
+                            tab.id as
+                              | 'all'
+                              | 'konservasi'
+                              | 'buah'
+                              | 'peneduh-pangan'
+                          )
+                        }
+                        className={`px-2.5 py-1 text-[11px] font-medium rounded-md border transition-colors ${
+                          speciesFilter === tab.id
+                            ? 'bg-[#14532D] text-white border-[#14532D]'
+                            : 'bg-[#F6F8F6] text-[#4E6156] border-zinc-200 hover:text-[#0F1F17]'
+                        }`}
+                      >
+                        {tab.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                    {filteredSpeciesOptions.map((sp) => {
+                      const isActive = sp.id === activePlant.id;
+                      return (
+                        <button
+                          key={sp.id}
+                          type="button"
+                          onClick={() => setSelectedSpeciesId(sp.id)}
+                          className={`text-left px-3 py-2 rounded-lg border transition-colors ${
+                            isActive
+                              ? 'border-[#14532D] bg-[#F6F8F6] ring-1 ring-[#14532D]'
+                              : 'border-zinc-200 bg-white hover:border-zinc-300'
+                          }`}
+                        >
+                          <p className="text-[10px] font-mono text-[#166534]">
+                            {sp.plantCode}
+                          </p>
+                          <p className="text-xs font-semibold text-[#0F1F17] truncate">
+                            {sp.plantName}
+                          </p>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {hasUnsavedSpeciesChange && (
+                    <div className="pt-2 border-t border-zinc-200 flex flex-wrap items-center justify-between gap-2">
+                      <p className="text-xs text-[#4E6156]">
+                        Menampilkan{' '}
+                        <strong className="text-[#0F1F17]">
+                          {activePlant.plantName}
+                        </strong>
+                        . Simpan ke ID {record.plantIdCode}?
+                      </p>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setSelectedSpeciesId(record.plantId)}
+                          className="px-2.5 py-1.5 text-xs font-medium rounded-md border border-zinc-200 text-[#4E6156] hover:text-[#0F1F17]"
+                        >
+                          Batal
+                        </button>
+                        <button
+                          type="button"
+                          disabled={savingSpecies}
+                          onClick={() => void handleSaveSelectedSpecies()}
+                          className="px-3 py-1.5 text-xs font-semibold rounded-md bg-[#14532D] text-white hover:bg-[#166534] disabled:opacity-60"
+                        >
+                          {savingSpecies
+                            ? 'Menyimpan...'
+                            : firestoreReady && needsGoogleSignIn
+                            ? 'Masuk Google & Simpan'
+                            : 'Simpan Jenis Tanaman'}
+                        </button>
+                      </div>
+                    </div>
+                  )}
                 </div>
 
                 <dl className="divide-y divide-zinc-200 border-y border-zinc-200 text-sm sm:text-base">
@@ -508,7 +708,7 @@ export function PlantJourneyPage() {
               <div className="lg:col-span-8">
                 <ImageUploadSlot
                   src={record.plantPhoto}
-                  alt={`Dokumentasi awal penanaman ${plant.plantName} (${record.plantIdCode})`}
+                  alt={`Dokumentasi awal penanaman ${activePlant.plantName} (${record.plantIdCode})`}
                   emptyTitle="Unggah Foto Bibit di Tanah (Hari-H)"
                   emptyDescription="Kosong saat kartu baru dibuat. Ketuk di sini untuk menambahkan foto kondisi bibit pohon setelah tertanam."
                   buttonLabel="Unggah Foto Penanaman Awal"
@@ -553,8 +753,8 @@ export function PlantJourneyPage() {
                   Bertumbuh Seiring Waktu
                 </h2>
                 <p className="text-base text-[#4E6156] leading-relaxed">
-                  Catatan perkembangan pohon {plant.plantName} yang diurutkan
-                  secara berurutan sejak hari pertama penanaman.
+                  Catatan perkembangan pohon {activePlant.plantName} yang
+                  diurutkan secara berurutan sejak hari pertama penanaman.
                 </p>
               </div>
 
@@ -690,43 +890,151 @@ export function PlantJourneyPage() {
 
             <GrowthTimeline
               updates={growthUpdates}
-              plantName={plant.plantName}
+              plantName={activePlant.plantName}
             />
           </div>
         </section>
 
         {/* BOTANICAL PROFILE */}
         <section className="bg-white py-20 sm:py-24 border-t border-zinc-200/80 no-print">
-          <div className="max-w-[1200px] mx-auto px-6 space-y-16">
+          <div className="max-w-[1200px] mx-auto px-6 space-y-12">
+            {/* Compact quick species switcher above Botanical Profile */}
+            <div className="p-4 sm:p-5 rounded-2xl bg-[#F6F8F6] border border-zinc-200 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+              <div className="space-y-1">
+                <p className="text-xs font-semibold text-[#166534]">
+                  Ganti / Bandingkan Profil Jenis Tanaman
+                </p>
+                <p className="text-xs text-[#4E6156]">
+                  Pilih jenis tanaman sesuai bibit yang Anda tanam di lapangan — foto Hari-H Anda tetap aman.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <select
+                  aria-label="Pilih jenis pohon untuk melihat info botani"
+                  value={activePlant.id}
+                  onChange={(e) => setSelectedSpeciesId(e.target.value)}
+                  className="px-3.5 py-2 text-xs font-semibold bg-white border border-zinc-300 rounded-lg text-[#0F1F17]"
+                >
+                  {plants.map((sp) => (
+                    <option key={sp.id} value={sp.id}>
+                      {sp.plantCode} — {sp.plantName} ({sp.scientificName})
+                    </option>
+                  ))}
+                </select>
+                {hasUnsavedSpeciesChange && (
+                  <button
+                    type="button"
+                    disabled={savingSpecies}
+                    onClick={() => void handleSaveSelectedSpecies()}
+                    className="px-3.5 py-2 text-xs font-semibold rounded-lg bg-[#14532D] text-white hover:bg-[#166534] disabled:opacity-60 whitespace-nowrap"
+                  >
+                    {savingSpecies ? 'Menyimpan...' : 'Simpan ke ID Pohon Ini'}
+                  </button>
+                )}
+              </div>
+            </div>
+
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-start">
-              <div className="lg:col-span-5">
-                <div className="aspect-[3/4] rounded-2xl overflow-hidden border border-zinc-200 bg-zinc-100">
+              <div className="lg:col-span-5 space-y-4">
+                <div className="min-h-[260px] rounded-2xl overflow-hidden border border-zinc-200 bg-[#F6F8F6] flex items-center justify-center p-6">
                   <ResilientImage
-                    src={plant.mainImage}
-                    alt={`Foto botani ${plant.plantName} (${plant.scientificName})`}
-                    fallbackTitle={plant.plantName}
-                    className="w-full h-full object-cover"
+                    src={currentBotanicalPhoto}
+                    alt={`Foto botani ${activePlant.plantName} (${activePlant.scientificName})`}
+                    fallbackTitle={activePlant.plantName}
+                    className="max-w-full max-h-[360px] w-auto h-auto object-contain rounded-lg"
                   />
                 </div>
-                <p className="text-xs text-[#4E6156] mt-3">
-                  Profil botani {plant.plantName} ({plant.scientificName}).
-                </p>
+
+                {botanicalPhotos.length > 1 && (
+                  <div className="flex items-center gap-2">
+                    {botanicalPhotos.map((imgSrc, idx) => (
+                      <button
+                        key={imgSrc}
+                        type="button"
+                        onClick={() => setBotanicalPhotoIndex(idx)}
+                        aria-label={`Foto referensi ${idx + 1} ${activePlant.plantName}`}
+                        className={`w-16 h-14 rounded-lg overflow-hidden border-2 bg-white flex items-center justify-center p-0.5 transition-colors ${
+                          botanicalPhotoIndex === idx
+                            ? 'border-[#14532D]'
+                            : 'border-transparent opacity-70 hover:opacity-100'
+                        }`}
+                      >
+                        <ResilientImage
+                          src={imgSrc}
+                          alt={`${activePlant.plantName} foto ${idx + 1}`}
+                          fallbackTitle={activePlant.plantName}
+                          className="w-full h-full object-contain"
+                        />
+                      </button>
+                    ))}
+                  </div>
+                )}
+
+                <div className="space-y-1 text-xs text-[#4E6156]">
+                  <p>
+                    Profil botani {activePlant.plantName} (
+                    <span className="italic">{activePlant.scientificName}</span>
+                    ).
+                  </p>
+                  {activePlant.photoAttribution && (
+                    <p className="text-[11px] leading-relaxed">
+                      {activePlant.photoAttribution}
+                    </p>
+                  )}
+                </div>
               </div>
 
               <div className="lg:col-span-7 space-y-10">
                 <div className="space-y-3">
                   <p className="text-sm font-medium text-[#166534]">
-                    Mengenal Jenis Pohonku · {plant.plantCode}
+                    Mengenal Jenis Pohonku · {activePlant.plantCode}
                   </p>
                   <h2 className="text-4xl sm:text-5xl font-semibold text-[#0F1F17]">
-                    {plant.plantName}
+                    {activePlant.plantName}
                   </h2>
                   <p className="italic text-lg text-[#4E6156]">
-                    {plant.scientificName} · {plant.category}
+                    {activePlant.scientificName} · {activePlant.category}
                   </p>
+                  {activePlant.localNames && (
+                    <p className="text-xs text-[#4E6156]">
+                      Nama lokal / umum: {activePlant.localNames}
+                    </p>
+                  )}
+
+                  {(activePlant.conservationStatus || activePlant.taxonomy) && (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-4 rounded-xl bg-[#F6F8F6] border border-zinc-200/80 text-xs">
+                      {activePlant.conservationStatus && (
+                        <div>
+                          <p className="font-semibold text-[#166534]">
+                            Status Konservasi (IUCN / CITES)
+                          </p>
+                          <p className="text-[#0F1F17] mt-1 leading-relaxed">
+                            {activePlant.conservationStatus}
+                          </p>
+                        </div>
+                      )}
+                      {activePlant.taxonomy && (
+                        <div>
+                          <p className="font-semibold text-[#166534]">
+                            Taksonomi
+                          </p>
+                          <p className="text-[#4E6156] mt-1 leading-relaxed">
+                            {activePlant.taxonomy}
+                          </p>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
                   <p className="text-base text-[#4E6156] leading-relaxed pt-2">
-                    {plant.overview}
+                    {activePlant.overview}
                   </p>
+
+                  {(activePlant.cultivationNote || activePlant.coordinatorNote) && (
+                    <p className="text-xs sm:text-sm text-[#4E6156] border-l-2 border-[#166534] pl-3.5 leading-relaxed">
+                      {activePlant.cultivationNote || activePlant.coordinatorNote}
+                    </p>
+                  )}
                 </div>
 
                 {/* Ciri-Ciri Pohon */}
@@ -738,7 +1046,7 @@ export function PlantJourneyPage() {
                         Jenis Pohon
                       </dt>
                       <dd className="text-[#4E6156] mt-1 leading-relaxed">
-                        {plant.characteristics.treeType}
+                        {activePlant.characteristics.treeType}
                       </dd>
                     </div>
                     <div>
@@ -746,7 +1054,7 @@ export function PlantJourneyPage() {
                         Bentuk Daun
                       </dt>
                       <dd className="text-[#4E6156] mt-1 leading-relaxed">
-                        {plant.characteristics.leafShape}
+                        {activePlant.characteristics.leafShape}
                       </dd>
                     </div>
                     <div>
@@ -754,15 +1062,15 @@ export function PlantJourneyPage() {
                         Ciri Khas
                       </dt>
                       <dd className="text-[#4E6156] mt-1 leading-relaxed">
-                        {plant.characteristics.distinctiveTrait}
+                        {activePlant.characteristics.distinctiveTrait}
                       </dd>
                     </div>
                     <div>
                       <dt className="text-xs font-semibold text-[#166534]">
-                        Habitat
+                        Habitat &amp; Syarat Tumbuh
                       </dt>
                       <dd className="text-[#4E6156] mt-1 leading-relaxed">
-                        {plant.characteristics.habitat}
+                        {activePlant.characteristics.habitat}
                       </dd>
                     </div>
                   </dl>
@@ -774,7 +1082,7 @@ export function PlantJourneyPage() {
                     Mengapa Pohon Ini Bermanfaat
                   </h3>
                   <ul className="space-y-3">
-                    {plant.benefits.map((benefit, idx) => (
+                    {activePlant.benefits.map((benefit, idx) => (
                       <li
                         key={idx}
                         className="flex items-start gap-3 text-sm sm:text-base text-[#4E6156] leading-relaxed"
@@ -797,7 +1105,7 @@ export function PlantJourneyPage() {
                         Kebutuhan Air
                       </p>
                       <p className="text-[#4E6156] leading-relaxed">
-                        {plant.careGuide.watering}
+                        {activePlant.careGuide.watering}
                       </p>
                     </div>
                     <div className="p-4 rounded-xl bg-[#F6F8F6] border border-zinc-200/80 space-y-1">
@@ -805,7 +1113,7 @@ export function PlantJourneyPage() {
                         Cahaya Matahari
                       </p>
                       <p className="text-[#4E6156] leading-relaxed">
-                        {plant.careGuide.sunlight}
+                        {activePlant.careGuide.sunlight}
                       </p>
                     </div>
                     <div className="p-4 rounded-xl bg-[#F6F8F6] border border-zinc-200/80 space-y-1">
@@ -813,7 +1121,7 @@ export function PlantJourneyPage() {
                         Kondisi Tanah
                       </p>
                       <p className="text-[#4E6156] leading-relaxed">
-                        {plant.careGuide.soil}
+                        {activePlant.careGuide.soil}
                       </p>
                     </div>
                     <div className="p-4 rounded-xl bg-[#F6F8F6] border border-zinc-200/80 space-y-1">
@@ -821,10 +1129,31 @@ export function PlantJourneyPage() {
                         Perawatan &amp; Tumbuh
                       </p>
                       <p className="text-[#4E6156] leading-relaxed">
-                        {plant.careGuide.maintenance}
+                        {activePlant.careGuide.maintenance}
                       </p>
                     </div>
                   </div>
+                  <p className="text-xs text-[#4E6156] leading-relaxed">
+                    Catatan pertumbuhan: {activePlant.careGuide.growthNotes}
+                  </p>
+                  {activePlant.referenceUrls &&
+                    activePlant.referenceUrls.length > 0 && (
+                      <div className="pt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
+                        <span className="text-[#4E6156]">Rujukan ilmiah:</span>
+                        {activePlant.referenceUrls.map((refLink) => (
+                          <a
+                            key={refLink.url}
+                            href={refLink.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 font-medium text-[#166534] hover:underline"
+                          >
+                            {refLink.label}
+                            <ExternalLink className="w-3 h-3" />
+                          </a>
+                        ))}
+                      </div>
+                    )}
                 </div>
               </div>
             </div>
@@ -843,8 +1172,8 @@ export function PlantJourneyPage() {
                   Cocard Volunteer Aksi Sobat Bumi
                 </h2>
                 <p className="text-base text-[#4E6156] leading-relaxed">
-                  Kartu dua sisi berukuran 9.5 × 13.5 cm (full bleed) yang
-                  terhubung dengan halaman unik{' '}
+                  Kartu dua sisi format landscape (full bleed) yang terhubung
+                  dengan halaman unik{' '}
                   <span className="font-mono font-medium text-[#0F1F17]">
                     {record.plantIdCode}
                   </span>
@@ -873,10 +1202,10 @@ export function PlantJourneyPage() {
               <div>
                 <dt className="text-xs text-[#4E6156] mb-1">Spesies Pohon</dt>
                 <dd className="text-2xl font-semibold text-[#0F1F17]">
-                  {plant.plantName}
+                  {activePlant.plantName}
                 </dd>
                 <p className="text-xs text-[#166534] mt-0.5 italic">
-                  {plant.scientificName}
+                  {activePlant.scientificName}
                 </p>
               </div>
               <div>
@@ -893,7 +1222,7 @@ export function PlantJourneyPage() {
               <div>
                 <dt className="text-xs text-[#4E6156] mb-1">Kartu Cocard</dt>
                 <dd className="text-2xl font-semibold text-[#0F1F17] tabular-nums">
-                  9.5 × 13.5 cm
+                  ID Card Landscape
                 </dd>
                 <p className="text-xs text-[#166534] mt-0.5">
                   Depan &amp; Belakang siap unduh
@@ -980,8 +1309,8 @@ export function PlantJourneyPage() {
             )}
 
             <p className="text-sm text-[#4E6156]">
-              — {participant.fullName} · {plant.plantName} ({record.plantIdCode}
-              )
+              — {participant.fullName} · {activePlant.plantName} (
+              {record.plantIdCode})
             </p>
           </div>
         </section>

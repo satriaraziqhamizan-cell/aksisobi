@@ -20,7 +20,7 @@ export function Navbar({ variant = 'solid' }: NavbarProps) {
     { label: 'Gerakan', to: '/#movement' },
     { label: 'Kegiatan', to: '/events' },
     { label: 'Katalog Pohon', to: '/plants' },
-    { label: 'Relawan', to: '/#volunteer' },
+    { label: 'Volunteer', to: '/#volunteer' },
   ];
 
   const isActive = (path: string) => {

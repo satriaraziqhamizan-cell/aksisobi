@@ -142,8 +142,8 @@ export function AdminLoginPage() {
               </h1>
               <p className="text-sm text-[#4E6156] leading-relaxed">
                 Masuk menggunakan akun Google admin untuk menyinkronkan Google
-                Form secara otomatis, mengelola peserta, mencetak kartu QR
-                portrait, dan mengatur kegiatan Aksi Hijau.
+                Form secara otomatis, mengelola peserta, mencetak ID card QR
+                landscape, dan mengatur kegiatan Aksi Hijau.
               </p>
             </div>
 
