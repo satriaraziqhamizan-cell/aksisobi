@@ -281,8 +281,38 @@ export function PlantJourneyPage() {
 
   const ensureVerifiedGoogleUser = async (): Promise<boolean> => {
     if (user && user.emailVerified) return true;
-    const cred = await signInWithGooglePopup();
-    return Boolean(cred.user && cred.user.emailVerified);
+    try {
+      const cred = await signInWithGooglePopup();
+      return Boolean(cred.user && cred.user.emailVerified);
+    } catch (err) {
+      const code =
+        typeof err === 'object' && err !== null && 'code' in err
+          ? String((err as { code?: unknown }).code || '')
+          : '';
+      const msg = err instanceof Error ? err.message : '';
+      if (
+        code === 'auth/unauthorized-domain' ||
+        msg.includes('unauthorized-domain')
+      ) {
+        const host =
+          typeof window !== 'undefined' ? window.location.hostname : '';
+        throw new Error(
+          `Domain "${host}" belum didaftarkan di Authorized Domains Firebase Authentication sehingga login Google dari halaman ini belum aktif.`
+        );
+      }
+      if (code === 'auth/popup-blocked' || msg.includes('popup-blocked')) {
+        throw new Error(
+          'Pop-up login Google diblokir browser. Izinkan pop-up untuk situs ini lalu ketuk lagi.'
+        );
+      }
+      if (
+        code === 'auth/popup-closed-by-user' ||
+        msg.includes('popup-closed-by-user')
+      ) {
+        return false;
+      }
+      throw err;
+    }
   };
 
   const handlePhotoSlotUpload = async (

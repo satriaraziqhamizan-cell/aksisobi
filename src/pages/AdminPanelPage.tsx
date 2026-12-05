@@ -1559,60 +1559,73 @@ function onFormSubmit(e) {
                 )}
 
                 {idGapInfo.hasGaps && (
-                  <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-lg bg-[#F6F8F6] border border-[#0F1F17]/15 text-xs">
-                    <div className="text-[#0F1F17]/80 space-y-0.5 max-w-2xl">
-                      <p className="font-semibold text-[#0F1F17] flex items-center gap-1.5">
-                        <ListOrdered className="w-3.5 h-3.5 text-[#166534] shrink-0" />
-                        <span>
-                          Nomor ID memiliki selang ({idGapInfo.missingCodes.length} nomor kosong):{' '}
-                          <span className="font-mono tabular-nums">
-                            {idGapInfo.missingCodes.slice(0, 6).join(', ')}
-                            {idGapInfo.missingCodes.length > 6
-                              ? `, +${idGapInfo.missingCodes.length - 6} lainnya`
-                              : ''}
+                  <div className="p-3.5 rounded-lg bg-[#F6F8F6] border border-[#0F1F17]/15 text-xs space-y-2.5">
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div className="text-[#0F1F17]/80 space-y-1 max-w-2xl">
+                        <p className="font-semibold text-[#0F1F17] flex items-center gap-1.5">
+                          <ListOrdered className="w-3.5 h-3.5 text-[#166534] shrink-0" />
+                          <span>
+                            ID Card terkunci aman ({idGapInfo.missingCodes.length} nomor terlewati:{' '}
+                            <span className="font-mono tabular-nums">
+                              {idGapInfo.missingCodes.slice(0, 6).join(', ')}
+                              {idGapInfo.missingCodes.length > 6
+                                ? `, +${idGapInfo.missingCodes.length - 6} lainnya`
+                                : ''}
+                            </span>
+                            )
                           </span>
-                        </span>
-                      </p>
-                      <p className="text-[#4E6156]">
-                        Nomor kosong muncul karena data ganda/tanpa foto sebelumnya dihapus.
-                        Bila disengaja untuk nomor cadangan, biarkan saja; bila ingin urut rapat sebelum cetak, rapikan ke{' '}
-                        <span className="font-mono tabular-nums">
-                          SB26-0001 – {idGapInfo.sequentialMaxCode}
-                        </span>
-                        .
-                      </p>
-                    </div>
-                    {confirmRenumberIds ? (
-                      <div className="inline-flex items-center gap-2">
-                        <button
-                          type="button"
-                          disabled={renumberingIds}
-                          onClick={() => void handleRenumberIds()}
-                          className="px-3.5 py-1.5 text-xs font-semibold rounded-md bg-[#14532D] text-white hover:bg-[#166534] disabled:opacity-60 whitespace-nowrap"
-                        >
-                          {renumberingIds
-                            ? 'Merapikan...'
-                            : `Ya, Urutkan ke SB26-0001 – ${idGapInfo.sequentialMaxCode}`}
-                        </button>
-                        <button
-                          type="button"
-                          disabled={renumberingIds}
-                          onClick={() => setConfirmRenumberIds(false)}
-                          className="px-3 py-1.5 text-xs font-medium rounded-md border border-[#0F1F17]/20 bg-white hover:bg-[#FFFFFF]"
-                        >
-                          Batal
-                        </button>
+                        </p>
+                        <p className="text-[#4E6156] leading-relaxed">
+                          Jika Cocard sudah terlanjur dicetak, <strong>biarkan urutan nomor ID seperti sekarang</strong> (aman — QR yang sudah dicetak tetap membuka nama yang sesuai). Jangan mengubah urutan ID kecuali Anda benar-benar akan mencetak ulang semua kartu.
+                        </p>
                       </div>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => setConfirmRenumberIds(true)}
-                        className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold rounded-md bg-[#0F1F17] text-white hover:bg-[#166534] transition-colors whitespace-nowrap shrink-0"
-                      >
-                        <ListOrdered className="w-3.5 h-3.5" />
-                        Rapikan Urutan ID (SB26-0001 – {idGapInfo.sequentialMaxCode})
-                      </button>
-                    )}
+                    </div>
+
+                    <details className="pt-1 border-t border-[#0F1F17]/10">
+                      <summary className="cursor-pointer font-medium text-[#4E6156] hover:text-[#0F1F17] select-none">
+                        Opsi lanjutan: rapikan nomor ID (hanya jika belum mencetak kartu)
+                      </summary>
+                      <div className="mt-2.5 flex flex-wrap items-center justify-between gap-3">
+                        <p className="text-[#991b1b] text-[11px] max-w-xl">
+                          Peringatan: merapikan ID ke{' '}
+                          <span className="font-mono tabular-nums">
+                            SB26-0001 – {idGapInfo.sequentialMaxCode}
+                          </span>{' '}
+                          akan menggeser nomor ID peserta dan memutus QR pada kartu fisik yang sudah terlanjur dicetak.
+                        </p>
+                        {confirmRenumberIds ? (
+                          <div className="inline-flex items-center gap-2">
+                            <button
+                              type="button"
+                              disabled={renumberingIds}
+                              onClick={() => void handleRenumberIds()}
+                              className="px-3.5 py-1.5 text-xs font-semibold rounded-md bg-[#991b1b] text-white hover:bg-[#7f1d1d] disabled:opacity-60 whitespace-nowrap"
+                            >
+                              {renumberingIds
+                                ? 'Merapikan...'
+                                : `Ya, Kartu Belum Dicetak — Urutkan ke ${idGapInfo.sequentialMaxCode}`}
+                            </button>
+                            <button
+                              type="button"
+                              disabled={renumberingIds}
+                              onClick={() => setConfirmRenumberIds(false)}
+                              className="px-3 py-1.5 text-xs font-medium rounded-md border border-[#0F1F17]/20 bg-white hover:bg-[#FFFFFF]"
+                            >
+                              Batal
+                            </button>
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setConfirmRenumberIds(true)}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md border border-[#991b1b]/35 text-[#991b1b] bg-white hover:bg-[#fee2e2] transition-colors whitespace-nowrap shrink-0"
+                          >
+                            <ListOrdered className="w-3.5 h-3.5" />
+                            Rapikan Urutan ID ({idGapInfo.sequentialMaxCode})
+                          </button>
+                        )}
+                      </div>
+                    </details>
                   </div>
                 )}
 
@@ -1624,7 +1637,7 @@ function onFormSubmit(e) {
                   }`}
                 >
                   <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div className="space-y-0.5 max-w-3xl">
+                    <div className="space-y-1 max-w-3xl">
                       <p className="font-semibold flex items-center gap-1.5">
                         {isTempQrOrigin ? (
                           <AlertTriangle className="w-3.5 h-3.5 text-[#B45309] shrink-0" />
@@ -1633,7 +1646,7 @@ function onFormSubmit(e) {
                         )}
                         <span>
                           {isTempQrOrigin
-                            ? 'Alamat QR saat ini masih tautan pratinjau sementara (ais-pre-...run.app)'
+                            ? 'Link QR Cocard memakai URL Share AI Studio (ais-pre-...run.app)'
                             : 'Alamat QR Cocard Aktif'}
                         </span>
                       </p>
@@ -1643,7 +1656,7 @@ function onFormSubmit(e) {
                           {activeQrOrigin}/plant/SB26-xxxx
                         </span>
                         {isTempQrOrigin
-                          ? ' — Pastikan mencetak kartu setelah aplikasi di-deploy permanen (buka lewat domain final atau tempel domain permanen di bawah agar link QR tidak mati).'
+                          ? ' — Jika kartu sudah terlanjur dicetak, pastikan menu Share / Publish aplikasi di AI Studio tetap aktif dan jangan ubah urutan ID agar QR yang sudah dicetak tetap hidup dan terhubung sesuai nama.'
                           : ''}
                       </p>
                     </div>
@@ -1657,7 +1670,7 @@ function onFormSubmit(e) {
                       type="url"
                       value={qrOriginDraft}
                       onChange={(e) => setQrOriginDraft(e.target.value)}
-                      placeholder="Opsional: tempel domain deploy permanen (mis. https://aksi-sobat-bumi.web.app)"
+                      placeholder="Opsional (untuk cetak baru): tempel domain lain mis. https://aksi-sobat-bumi.web.app"
                       className="flex-1 min-w-[260px] px-3 py-1.5 text-xs font-mono bg-white border border-[#0F1F17]/20 rounded-md"
                     />
                     <button
