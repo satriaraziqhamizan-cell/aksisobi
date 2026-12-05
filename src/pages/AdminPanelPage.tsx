@@ -28,6 +28,7 @@ import { signOutFirebase } from '../firebase';
 import { usePlantData } from '../context/PlantDataContext';
 import {
   analyzeDuplicateAndEmptyJourneys,
+  checkQrOriginStatus,
   cleanupDuplicateAndEmptyJourneysInFirestore,
   createEventInFirestore,
   createJourneyInFirestore,
@@ -43,6 +44,7 @@ import {
   updateJourneyDetailsInFirestore,
   updateJourneyPhotoInFirestore,
   type FormSubmissionRow,
+  type QrOriginCheckResult,
 } from '../services/firestoreSync';
 import { compressImageFile } from '../services/plantJourneyService';
 import type {
@@ -211,6 +213,35 @@ export function AdminPanelPage() {
   const [qrOriginRevision, setQrOriginRevision] = useState(0);
   const [qrOriginSavedNotice, setQrOriginSavedNotice] = useState('');
   const [qrOriginError, setQrOriginError] = useState('');
+  const [qrOriginCheck, setQrOriginCheck] =
+    useState<QrOriginCheckResult | null>(null);
+  const [checkingQrOrigin, setCheckingQrOrigin] = useState(false);
+
+  useEffect(() => {
+    if (!isAdmin || !user) return;
+    const originToCheck = getPublicAppOrigin();
+    if (!originToCheck.startsWith('https://')) {
+      setQrOriginCheck(null);
+      return;
+    }
+    let active = true;
+    setCheckingQrOrigin(true);
+    void user
+      .getIdToken()
+      .then((token) => checkQrOriginStatus(originToCheck, token))
+      .then((res) => {
+        if (active) setQrOriginCheck(res);
+      })
+      .catch(() => {
+        if (active) setQrOriginCheck(null);
+      })
+      .finally(() => {
+        if (active) setCheckingQrOrigin(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [isAdmin, user, qrOriginRevision]);
   const [editingRecordCode, setEditingRecordCode] = useState<string | null>(null);
   const [editNameDraft, setEditNameDraft] = useState('');
   const [editProdiDraft, setEditProdiDraft] = useState('');
@@ -616,6 +647,23 @@ export function AdminPanelPage() {
     setQrOriginError('');
     setQrOriginRevision((v) => v + 1);
     setQrOriginSavedNotice('Domain QR dikembalikan ke alamat web aktif saat ini.');
+  };
+
+  const handleCheckQrOrigin = async () => {
+    if (!user) return;
+    setCheckingQrOrigin(true);
+    setQrOriginError('');
+    try {
+      const token = await user.getIdToken();
+      const res = await checkQrOriginStatus(activeQrOrigin, token);
+      setQrOriginCheck(res);
+    } catch (err) {
+      setQrOriginError(
+        err instanceof Error ? err.message : 'Gagal memeriksa link QR.'
+      );
+    } finally {
+      setCheckingQrOrigin(false);
+    }
   };
 
   const triggerRowPhotoUpload = (
@@ -1631,7 +1679,9 @@ function onFormSubmit(e) {
 
                 <div
                   className={`p-3.5 rounded-lg border text-xs space-y-2.5 ${
-                    isTempQrOrigin
+                    qrOriginCheck && !qrOriginCheck.reachable
+                      ? 'bg-[#FEF2F2] border-[#DC2626]/35 text-[#0F1F17]'
+                      : isTempQrOrigin
                       ? 'bg-[#FFFBEB] border-[#D97706]/35 text-[#0F1F17]'
                       : 'bg-[#F6F8F6] border-[#0F1F17]/15 text-[#0F1F17]'
                   }`}
@@ -1639,13 +1689,21 @@ function onFormSubmit(e) {
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div className="space-y-1 max-w-3xl">
                       <p className="font-semibold flex items-center gap-1.5">
-                        {isTempQrOrigin ? (
+                        {qrOriginCheck?.reachable ? (
+                          <CheckCircle2 className="w-3.5 h-3.5 text-[#166534] shrink-0" />
+                        ) : qrOriginCheck || isTempQrOrigin ? (
                           <AlertTriangle className="w-3.5 h-3.5 text-[#B45309] shrink-0" />
                         ) : (
                           <Globe className="w-3.5 h-3.5 text-[#166534] shrink-0" />
                         )}
                         <span>
-                          {isTempQrOrigin
+                          {qrOriginCheck?.reachable
+                            ? 'Link QR Siap Dipindai via Google Lens & Kamera HP (200 OK)'
+                            : qrOriginCheck?.state === 'not-found'
+                            ? 'Link QR Mengembalikan Error 404 saat Dipindai Google Lens'
+                            : qrOriginCheck?.state === 'auth-required'
+                            ? 'Link QR Meminta Login Google/AI Studio saat Dipindai Google Lens'
+                            : isTempQrOrigin
                             ? 'Link QR Cocard memakai URL Share AI Studio (ais-pre-...run.app)'
                             : 'Alamat QR Cocard Aktif'}
                         </span>
@@ -1655,11 +1713,33 @@ function onFormSubmit(e) {
                         <span className="font-mono text-[#166534] break-all">
                           {activeQrOrigin}/plant/SB26-xxxx
                         </span>
-                        {isTempQrOrigin
-                          ? ' — Jika kartu sudah terlanjur dicetak, pastikan menu Share / Publish aplikasi di AI Studio tetap aktif dan jangan ubah urutan ID agar QR yang sudah dicetak tetap hidup dan terhubung sesuai nama.'
-                          : ''}
                       </p>
+                      {qrOriginCheck && !qrOriginCheck.reachable && (
+                        <p className="text-[#991b1b] leading-relaxed">
+                          {qrOriginCheck.state === 'not-found'
+                            ? 'Server link ini sedang merespons 404 Page Not Found. Agar Google Lens langsung masuk ke web: aktifkan tombol Share App (publik) di kanan atas Google AI Studio untuk link ini, atau klik Deploy App ke Cloud Run lalu tempel URL deploy permanen di kolom bawah untuk cetak kartu QR baru.'
+                            : qrOriginCheck.state === 'auth-required'
+                            ? 'Link ini terkunci halaman login Google AI Studio sehingga HP umum yang memindai lewat Google Lens akan tertahan. Klik Deploy App (Cloud Run) di kanan atas AI Studio agar terbuka untuk semua HP tanpa login.'
+                            : `Pemeriksaan server menghasilkan status HTTP ${qrOriginCheck.status || 'tidak terjangkau'}. Pastikan aplikasi sudah di-Share publik atau di-Deploy ke Cloud Run.`}
+                        </p>
+                      )}
                     </div>
+
+                    <button
+                      type="button"
+                      disabled={checkingQrOrigin}
+                      onClick={() => void handleCheckQrOrigin()}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-[#0F1F17]/20 bg-white hover:bg-[#F6F8F6] disabled:opacity-60 whitespace-nowrap shrink-0"
+                    >
+                      <RefreshCw
+                        className={`w-3.5 h-3.5 ${
+                          checkingQrOrigin ? 'animate-spin' : ''
+                        }`}
+                      />
+                      {checkingQrOrigin
+                        ? 'Memeriksa...'
+                        : 'Cek Akses Google Lens'}
+                    </button>
                   </div>
 
                   <form
@@ -1670,7 +1750,7 @@ function onFormSubmit(e) {
                       type="url"
                       value={qrOriginDraft}
                       onChange={(e) => setQrOriginDraft(e.target.value)}
-                      placeholder="Opsional (untuk cetak baru): tempel domain lain mis. https://aksi-sobat-bumi.web.app"
+                      placeholder="Tempel URL hasil Deploy Cloud Run / domain permanen (mis. https://...run.app)"
                       className="flex-1 min-w-[260px] px-3 py-1.5 text-xs font-mono bg-white border border-[#0F1F17]/20 rounded-md"
                     />
                     <button

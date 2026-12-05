@@ -1364,6 +1364,14 @@ export function subscribeGrowthUpdates(
       onData(list);
     },
     (error) => {
+      const codeStr =
+        typeof error === 'object' && error !== null && 'code' in error
+          ? String((error as { code?: unknown }).code || '')
+          : '';
+      if (codeStr === 'permission-denied' || codeStr === 'not-found') {
+        onData([]);
+        return;
+      }
       handleFirestoreError(error, OperationType.LIST, path);
     }
   );
@@ -1612,4 +1620,37 @@ export async function fetchWebhookConfig(
   });
   if (!res.ok) return null;
   return (await res.json()) as { webhookUrl: string; webhookSecret: string };
+}
+
+export interface QrOriginCheckResult {
+  reachable: boolean;
+  status: number;
+  state:
+    | 'ok'
+    | 'not-found'
+    | 'auth-required'
+    | 'redirect'
+    | 'unexpected-html'
+    | 'http-error'
+    | 'network-error';
+  testUrl: string;
+}
+
+export async function checkQrOriginStatus(
+  originUrl: string,
+  idToken: string
+): Promise<QrOriginCheckResult> {
+  const res = await fetch(
+    `/api/check-qr-origin?origin=${encodeURIComponent(originUrl)}`,
+    {
+      headers: {
+        Authorization: `Bearer ${idToken}`,
+      },
+    }
+  );
+  if (!res.ok) {
+    const errData = (await res.json().catch(() => ({}))) as { error?: string };
+    throw new Error(errData.error || 'Gagal memeriksa status domain QR.');
+  }
+  return (await res.json()) as QrOriginCheckResult;
 }

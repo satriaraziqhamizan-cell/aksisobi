@@ -720,6 +720,101 @@ async function startServer() {
     res.status(404).send('Drive image unavailable');
   });
 
+  // 6. Admin diagnostic check: verify whether the active QR origin is publicly reachable for Google Lens
+  app.get(
+    '/api/check-qr-origin',
+    requireAdminAuth,
+    async (req: Request, res: Response) => {
+      const rawUrl = String(req.query.origin || '').trim();
+      if (!rawUrl) {
+        res.status(400).json({ error: 'origin query parameter is required.' });
+        return;
+      }
+
+      let parsed: URL;
+      try {
+        parsed = new URL(rawUrl);
+      } catch {
+        res.status(400).json({ error: 'Format URL tidak valid.' });
+        return;
+      }
+
+      const host = parsed.hostname.toLowerCase();
+      const isPublicDomain =
+        parsed.protocol === 'https:' &&
+        /^[a-z0-9.-]+\.[a-z]{2,}$/.test(host) &&
+        !host.endsWith('.local') &&
+        !host.endsWith('.internal') &&
+        host !== 'localhost';
+
+      if (!isPublicDomain) {
+        res.status(400).json({
+          error: 'Hanya domain publik HTTPS yang dapat diperiksa.',
+        });
+        return;
+      }
+
+      const testUrl = `${parsed.origin}/plant/SB26-0001`;
+      try {
+        const probeRes = await fetch(testUrl, {
+          method: 'GET',
+          redirect: 'manual',
+          signal: AbortSignal.timeout(6000),
+          headers: {
+            Accept: 'text/html',
+            'User-Agent': 'Mozilla/5.0 (compatible; AksiSobatBumiQRCheck/1.0)',
+          },
+        });
+
+        const status = probeRes.status;
+        const location = probeRes.headers.get('location') || '';
+
+        if (status >= 200 && status < 300) {
+          const bodyPreview = (await probeRes.text()).slice(0, 1200);
+          const looksLikeApp =
+            bodyPreview.includes('Aksi Sobat Bumi') ||
+            bodyPreview.includes('id="root"');
+          res.json({
+            reachable: looksLikeApp,
+            status,
+            state: looksLikeApp ? 'ok' : 'unexpected-html',
+            testUrl,
+          });
+          return;
+        }
+
+        if (status >= 300 && status < 400) {
+          const needsLogin =
+            location.includes('__cookie_check') ||
+            location.includes('accounts.google.com') ||
+            location.includes('aistudio.google.com');
+          res.json({
+            reachable: false,
+            status,
+            state: needsLogin ? 'auth-required' : 'redirect',
+            location,
+            testUrl,
+          });
+          return;
+        }
+
+        res.json({
+          reachable: false,
+          status,
+          state: status === 404 ? 'not-found' : 'http-error',
+          testUrl,
+        });
+      } catch {
+        res.json({
+          reachable: false,
+          status: 0,
+          state: 'network-error',
+          testUrl,
+        });
+      }
+    }
+  );
+
   // Mount Vite middleware in dev or serve built assets in production
   if (process.env.NODE_ENV !== 'production') {
     const vite = await createViteServer({
